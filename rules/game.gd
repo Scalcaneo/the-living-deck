@@ -41,7 +41,6 @@ func reset(challenge := false, initial_seed := 1509) -> void:
 func plan() -> void:
 	if s.phase != "torn":
 		s.encounter += 1
-		s.awards.clear()
 	s.practice = 0
 	s.route_ink = 1
 	_spawn()
@@ -129,8 +128,8 @@ func _remember(id: String, track_name: String, source := "duel") -> void:
 func _bank() -> void:
 	for key in s.pending:
 		var gain: Dictionary = s.pending[key]
-		s.awards[key] = true
 		if s.mem[gain.id][gain.track] < 2:
+			s.awards[key] = true
 			s.mem[gain.id][gain.track] += 1
 			_event("memory", gain.id)
 	s.pending.clear()
@@ -147,6 +146,8 @@ func choose(index: int, response: String) -> bool:
 
 
 func retry() -> void:
+	if s.phase == "duel":
+		_bank()
 	if s.phase in ["lost", "won", "duel"]:
 		_spawn()
 		s.phase = "camp"

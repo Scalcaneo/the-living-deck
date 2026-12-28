@@ -319,3 +319,13 @@ func memory() -> void:
 	verify(game.choose(2, "guard") and game.choose(2, "base") and game.choose(2, "explore"), "free reversal")
 	game.s = bytes_to_var(var_to_bytes(game.s))
 	verify(game.s.choice.knell == "explore" and game.s.mem.knell.explore == 2, "save learned response")
+	game = duel()
+	for attempt in 2:
+		game.s.x = 160
+		game.tick({"use": true})
+		game.retry()
+		verify(game.s.mem.sedge.explore == 1, "pause retry banks gains exactly once")
+		game.start_duel()
+	var history: Dictionary = game.s.awards.duplicate()
+	game.plan()
+	verify(game.s.awards == history and history.has("1/sedge/duel/explore"), "retain encounter award history")
