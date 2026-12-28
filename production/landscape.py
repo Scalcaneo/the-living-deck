@@ -489,7 +489,12 @@ def foreground():
     for side,x0 in [(1,0),(-1,W)]:
         for i in range(15):
             x=x0+side*U(0,194)
-            cattail(x,743,U(110,335)*(1-abs(x-x0)/385),U(-1.99,-1.1),"071e30","427078")
+            h=U(110,335)*(1-abs(x-x0)/385)
+            angle=U(-1.99,-1.1)
+            # Keep tall stems outside the swinging corner of Knell's label.
+            if side<0 and x+cos(angle)*h*1.3<1168:
+                angle=-1.52
+            cattail(x,743,h,angle,"071e30","427078")
         for j in range(2):
             for i in range(47):
                 x=x0+side*U(0,535)
@@ -511,33 +516,147 @@ def foreground():
             oval(x,y,2.4,2.4,"ffe8ac")
         for i in range(6):
             sprig(x0+side*U(0,279),735,-1.55+side*U(-.44,1.04),U(48,154),U(-33,33),"081c2e")
+    margin()
     publish("bank",.73)
+
+
+def blossom(x,y,size):
+    """Nested sepals and petal veins of the marsh lily."""
+    for count,scale,palette in [
+        (7,1.10,["994859","b45459"]),
+        (6,.94,["e37c54","f68757"]),
+        (5,.76,["fbae60","ffc16d"]),
+        (3,.48,["ffe298","ffe9b8"]),
+    ]:
+        for i in range(count):
+            f=i/(count-1)-.5
+            angle=-pi/2+f*(1.85*scale+.9)
+            length=size*(scale-.1*f*f)
+            leaf(x,y,angle,length,length*.214,palette[i%2],
+                 length*.22*f,"e58455" if count==5 else None)
+    oval(x,y,size*.27,size*.09,"ffc969")
+    leaf(x,y+.03*size,-.29,size*.85,size*.11,"7e9757",size*.09)
+
+
+def margin():
+    # Broad folded leaves behind each flower provide a dark ground. Keep
+    # the nearest bloom well below the tilted names on the rightmost card.
+    for sign,x in [(1,0),(-1,W)]:
+        for i in range(4):
+            a=x+sign*(8+i*40)
+            b=[622,716,650,705][i]
+            for side in [-1,1]:
+                angle=-pi/2+side*U(.77,1.4)
+                leaf(a,b+8,angle,U(58,132),U(9,22),
+                     C(["0b373f","194b4b","15585c"]),side*U(9,19),"37827a")
+            leaf(a,b+5,-.19,57,11,"072839",7,"23565b")
+        blooms=[]
+        for i in range(3):
+            a=x+sign*(35+i*48)
+            b=[622,699,666][i] + (8 if sign<0 else 0)
+            size=[36,28,19][i]
+            line([(a,b),(a+sign*9,b+56),(a,741)],"598468",2)
+            blooms.append((a,b,size))
+        # Tiny seed plumes, lit on the outside like the cut edge of a page.
+        for i in range(4):
+            a=x+sign*U(12,115)
+            b=U(467,607)
+            length=U(89,119)
+            polyline=[(a,b+length),(a+sign*9,b+48),(a,b)]
+            line(polyline,"588b75",1.2)
+            for j in range(17):
+                angle=-pi/2+(-1)**j*U(.25,.78)
+                leaf(a+sign*j*.46,b+j*3,angle,U(7,14),1.3,
+                     C(["60917a","92ad79","85a488"]),.74)
+        for bloom in blooms:
+            blossom(*bloom)
+
+
+def halo(index):
+    y=[126,114,119][index]
+    oval(110,y,72,72,rgb("ffecac",194))
+    for radius in [69,76]:
+        pen.ellipse([pt(110-radius,y-radius),pt(110+radius,y+radius)],
+                    outline=rgb("fff8c4",161),width=2)
+    for k in range(48):
+        a=k*pi/24
+        def polar(rad):
+            return (110+cos(a)*rad,y+sin(a)*rad)
+        if k%4==0:
+            star(*polar(86),2.7,rgb("fff2bc",226))
+            continue
+        line([polar(76),polar(93 if k%2==0 else 82)],rgb("fff2bc",169),.65)
+        if k%2==0:
+            oval(*polar(96),.7,.7,"fff1b3")
+
+
+def silk():
+    white=rgb("f6efda",180)
+    for sign,x in [(1,0),(-1,220)]:
+        for i in range(4):
+            y=22+i*16
+            line([(x+sign*t*3,y-1.8*t+sin(t*pi/31)*31) for t in range(32)],white,.6)
+        for i in range(3):
+            a=x+sign*(19+15*i)
+            y=51+11*(i%2)
+            line([(a,19),(a,y)],white,.65)
+            # Empty shells, hollow at the bottom, from Purl's old rafters.
+            oval(a,y+9,4,10,rgb("e4dfbf",191))
+            for j in range(5):
+                line([(a-3,y+j*3+3),(a+3,y+j*3+6)],"fff5ce",.5)
+            oval(a,y+17,2.2,1.2,"685983")
+
+
+def ceramic():
+    # Knell's squared key appears stamped into one of the ceramic tiles.
+    glaze=rgb("fff1c3",173)
+    for x in [31,189]:
+        line([(x,16),(x,42)],glaze,1.1)
+        pen.ellipse([pt(x-9,42),pt(x+9,60)],outline=glaze,width=4)
+        line([(x,60),(x,86)],glaze,1.8)
+        for y in [78,84]:
+            line([(x,y),(x+7,y)],glaze,2)
+    for k in range(7):
+        y=134+k*14
+        for j in range(7):
+            x=j*40-(k%2)*20
+            for rad in [10,14,20]:
+                pen.arc([pt(x-rad,y-rad),pt(x+rad,y+rad)],180,360,
+                        fill=rgb("f9d894",141),width=2)
 
 
 def fieldplate(idx):
     seed(458+idx)
     start(220,310,3)
-    c1,c2,c3=[("6e9a88","d7da9a","395d4c"),("6889a1","dbc8ac","3e526b"),("d69563","f2d292","995541")][idx]
+    palette=[("477f76","dbd999","2e594f"),
+             ("3f5677","e8cda9","384a67"),
+             ("be6553","f8d087","894442")]
+    c1,c2,c3=palette[idx]
     layer(gradient(Y+grain(14)*1.65,[(0,c1),(180,c2),(245,"fff0c3")])+X[:,:,None]*0)
-    oval(110,126,72,72,rgb("ffeab1",196))
-    for k in range(58):
-        a=k*pi/29
-        line([(110+cos(a)*75,126+sin(a)*75),(110+cos(a)*U(79,108),126+sin(a)*U(79,108))],rgb("fff2bc",149),.5)
+    halo(idx)
     for j in range(3):
         path=[(i,168+17*j+12*sin(i/29+j*4)+sin(i/7)+U(-2,2)) for i in range(221)]
         poly(path+[(220,280),(0,280)],rgb(c3,69+32*j))
+    if idx==1:silk()
+    if idx==2:ceramic()
     for sign,x0 in [(1,0),(-1,220)]:
-        for i in range(7):
-            x=x0+sign*U(6,50)
-            a=-1.57+sign*U(-.5,.28)
-            h=U(72,169)
-            if idx==0:cattail(x,239,h,a,rgb(c3,162),c2)
-            else:sprig(x,240,a,h,U(-30,24),rgb(c3,196))
+        for i in range(6):
+            x=x0+sign*U(6,48)
+            a=-1.57+sign*U(-.24,.18)
+            h=U(75,149)
+            if idx==0:
+                cattail(x,239,h,a,rgb(c3,185),c2)
+            elif idx==1:
+                sprig(x,240,a,h,U(-20,24),rgb(c3,204))
+            else:
+                # Fans of sea grass growing between submerged tiles.
+                for j in range(4):
+                    leaf(x,243,-1.97+j*.25,U(64,130),U(3,9),rgb(c3,151),U(-9,9),c2)
         for i in range(12):
             x=x0+sign*U(7,91)
             leaf(x,248,U(-2.9,-.28),U(26,66),U(3,9),c3,8,c2)
         sprig(x0+sign*35,249,-1.55+sign*.35,83,22*sign,c2)
-    for i in range(50):
+    for i in range(40):
         x,y=U(10,210),U(37,220)
         if i%6: oval(x,y,.9,.9,"fff5be")
         else: star(x,y,U(1.9,4.8),"fff5be")
