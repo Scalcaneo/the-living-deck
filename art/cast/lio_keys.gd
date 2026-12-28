@@ -115,9 +115,9 @@ static func frame(pose: String, time: float, beat: int, progress: float) -> int:
 	var duration := 0
 	for row in clip:
 		duration += row[0]
-	var tick := floori(time * 60)
+	var tick := floori(time * 60 + 0.00001)
 	if progress >= 0:
-		tick = floori(progress * duration)
+		tick = floori(progress * duration + 0.00001)
 	elif pose == "idle" or pose == "run":
 		tick %= duration
 	for i in clip.size():
@@ -125,3 +125,15 @@ static func frame(pose: String, time: float, beat: int, progress: float) -> int:
 		if tick < 0:
 			return i
 	return clip.size() - 1
+
+
+static func run_key(time: float, progress := -1.0) -> Array:
+	# Counter-translate the planted boot by the controller's ground speed
+	# between changes of drawing. The other boot keeps its airborne key.
+	var key: Array = CLIPS.run[frame("run",time,0,progress)].duplicate()
+	var step := floori(time * 60 + 0.00001) % 26
+	if progress >= 0.0:
+		step = clampi(floori(progress * 26 + 0.00001),0,25)
+	if step % 13 in range(3,10):
+		key[5 if step < 13 else 8] = 8.0 - (step % 13 - 3) * 145.0 / 60.0
+	return key

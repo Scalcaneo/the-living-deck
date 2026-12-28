@@ -22,12 +22,17 @@ func palm(beat: int) -> Vector2:
 
 
 func lio(c: CanvasItem, foot: Vector2, size: float, time: float, pose := "idle",
-		face := 1, beat := 0, progress := -1.0) -> void:
+		face := 1, beat := 0, progress := -1.0, stride_time := -1.0) -> void:
 	if not Motion.CLIPS.has(pose):
 		pose = "idle"
 	var i := Motion.frame(pose, time, beat, progress)
 	var key: Array = Motion.CLIPS[pose][i]
-	var hip := Vector2(key[1], key[2])
+	var feet := key
+	if pose == "run":
+		feet = Motion.run_key(time,progress)
+	elif pose == "act" and stride_time >= 0:
+		feet = Motion.run_key(stride_time)
+	var hip := Vector2(key[1], feet[2])
 	var spine := deg_to_rad(key[3])
 	var collar := hip + Vector2(0,-17).rotated(spine)
 	var arm_l := collar + Vector2(3,3).rotated(spine)
@@ -43,9 +48,9 @@ func lio(c: CanvasItem, foot: Vector2, size: float, time: float, pose := "idle",
 		or (pose == "reunion" and i == 12) or (pose == "relief" and i < 3)
 	begin(c, foot, size / 62.0, face)
 	_ribbon(collar, Vector2(key[15],key[16]))
-	_leg(hip + Vector2(2,0), Vector2(key[5],key[6]), key[7], false)
+	_leg(hip + Vector2(2,0), Vector2(feet[5],feet[6]), feet[7], false)
 	_arm(arm_l, hand_l, false, pose, i)
-	_leg(hip + Vector2(-2,0), Vector2(key[8],key[9]), key[10], true)
+	_leg(hip + Vector2(-2,0), Vector2(feet[8],feet[9]), feet[10], true)
 	_coat(hip, key[3])
 	if pose == "dash":
 		_arm(arm_r, hand_r + Vector2(0,5), true, pose, i)
