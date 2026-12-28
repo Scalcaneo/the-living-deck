@@ -7,7 +7,7 @@ const Motion = Actors.Motion
 const Press = Actors.Press
 const Game = preload("res://rules/game.gd")
 const FILES = [
-	"art/actors.gd", "art/cast/lio_keys.gd", "art/cast/ink.gd", "art/cast/press.gd",
+	"art/actors.gd", "art/cast/curves.gd", "art/cast/lio_keys.gd", "art/cast/ink.gd", "art/cast/press.gd",
 ]
 const LIO_COUNTS = {
 	"idle": 8, "run": 10, "rise": 4, "fall": 3, "land": 5, "dash": 6,
@@ -30,6 +30,7 @@ func _initialize() -> void:
 		Color("102e45"),Color("ebf2da"),Color("cd5356"),Color("9cc579")
 	], "Changed atlas palette")
 	_verify_lio()
+	_verify_curves()
 	_verify_orra()
 	_verify_footwork()
 	print("Actor keys, palette, grip sockets and moving foot plants: ", "FAIL" if failed else "OK")
@@ -71,6 +72,37 @@ func _verify_lio() -> void:
 		if clip in ["act","dash","run"]:
 			var expected := {"act":24,"dash":9,"run":26}
 			check(tick == expected[clip], "Exposure/controller mismatch " + clip)
+
+
+func _verify_curves() -> void:
+	# Check the exact keys and their interior samples, including nonuniform
+	# exposures and the seam between the last and first stride.
+	for name in LIO_COUNTS:
+		var keys: Array = Motion.CLIPS[name]
+		var loop: bool = name in ["idle","run"]
+		for i in keys.size():
+			var a: Array = keys[i]
+			var b: Array = keys[(i+1)%keys.size()] if loop or i+1<keys.size() else a
+			check(Motion.sample(name,i)==a,"Changed authored pose "+name)
+			var middle := Motion.sample(name,i+0.5)
+			for j in range(1,a.size()):
+				check(middle[j]>=minf(a[j],b[j]) and middle[j]<=maxf(a[j],b[j]),"Overshoot "+name)
+				if a[j]!=b[j]:
+					check(middle[j]!=a[j] and middle[j]!=b[j],"Stepped control "+name)
+	for i in range(1,16):
+		var lo := actors.palm(i)
+		var hi := actors.palm(i+1)
+		var wrist := actors.palm(i+0.5)
+		check(wrist.distance_to(lo)<=lo.distance_to(hi),"Wrist drift between draws")
+	for j in range(1,17):
+		check(is_equal_approx(Motion.airborne("fall",0,0)[j],Motion.CLIPS.rise.back()[j]),"Apex snap")
+	for foot in 2:
+		for half_tick in range(6,21):
+			var step := half_tick*0.5
+			var sample := Motion.run_key((foot*13+step)/60.0)
+			var index := 5+foot*3
+			check(is_equal_approx(sample[index]+145*(step-3)/60.0,8.0),"Drift during contact")
+			check(sample[index+1]==0 and sample[index+2]==0,"Foot rolls during plant")
 
 
 func _verify_orra() -> void:

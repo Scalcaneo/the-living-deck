@@ -16,29 +16,50 @@ func orra(c: CanvasItem, foot: Vector2, size: float, time: float, pose := "idle"
 	_director.draw(c,foot,size,time,pose,progress)
 
 
-func palm(beat: int) -> Vector2:
-	var key: Array = Motion.CLIPS.reunion[clampi(beat - 1, 0, 15)]
+func palm(beat: float) -> Vector2:
+	var key := Motion.sample("reunion",clampf(beat - 1.0,0.0,15.0))
 	return Vector2(key[13], key[14])
 
 
 func lio(c: CanvasItem, foot: Vector2, size: float, time: float, pose := "idle",
-		face := 1, beat := 0, progress := -1.0, stride_time := -1.0) -> void:
+		face := 1, beat := 0.0, progress := -1.0, stride_time := -1.0,
+		locomotion := "", locomotion_progress := -1.0) -> void:
 	if not Motion.CLIPS.has(pose):
 		pose = "idle"
-	var i := Motion.frame(pose, time, beat, progress)
-	var key: Array = Motion.CLIPS[pose][i]
+	var cursor := Motion.phase(pose,time,beat,progress)
+	var i := floori(cursor)
+	var key := Motion.sample(pose,cursor)
 	var feet := key
-	if pose == "run":
-		feet = Motion.run_key(time,progress)
-	elif pose == "act" and stride_time >= 0:
-		feet = Motion.run_key(stride_time)
-	var hip := Vector2(key[1], feet[2])
+	var reach := smoothstep(1.5,3.0,cursor) if pose=="reunion" else 0.0
+	if pose=="run":
+		key = Motion.run_key(time,progress)
+		feet = key
+	elif pose=="fall":
+		key = Motion.airborne(pose,time,progress)
+		feet = key
+	elif pose=="act":
+		reach = 1.0
+		if progress>=0.0:
+			# Let the run, jump or landing carry on beneath the throw. Release
+			# is immediate. Shoulders gather and recover into that same motion.
+			if locomotion in ["rise","fall","land"]:
+				feet = Motion.airborne(locomotion,time,locomotion_progress)
+			elif stride_time>=0.0:
+				feet = Motion.run_key(stride_time)
+			else:
+				feet = Motion.sample("idle",Motion.phase("idle",time,0,-1))
+			reach = smoothstep(0.0,0.12,progress)*(1.0-smoothstep(0.42,0.96,progress))
+			Motion.blend(key,feet,1.0-reach)
+			if stride_time>=0.0 or locomotion!="":
+				key[2] = feet[2]
+		elif stride_time>=0.0:
+			feet = Motion.run_key(stride_time)
+			key[2] = feet[2]
+	var hip := Vector2(key[1],key[2])
 	var spine := deg_to_rad(key[3])
 	var collar := hip + Vector2(0,-17).rotated(spine)
 	var arm_l := collar + Vector2(3,3).rotated(spine)
-	var arm_r := collar + Vector2(-3,3).rotated(spine)
-	if (pose == "reunion" and i > 2) or pose == "act":
-		arm_r += Vector2(3.5,1)
+	var arm_r := collar + Vector2(-3,3).rotated(spine) + Vector2(3.5,1)*reach
 	var hand_l := Vector2(key[11], key[12])
 	var hand_r := Vector2(key[13], key[14])
 	var angle: float = key[4]
@@ -49,15 +70,15 @@ func lio(c: CanvasItem, foot: Vector2, size: float, time: float, pose := "idle",
 	begin(c, foot, size / 62.0, face)
 	_ribbon(collar, Vector2(key[15],key[16]))
 	_leg(hip + Vector2(2,0), Vector2(feet[5],feet[6]), feet[7], false)
-	_arm(arm_l, hand_l, false, pose, i)
+	_arm(arm_l, hand_l, false, pose, cursor)
 	_leg(hip + Vector2(-2,0), Vector2(feet[8],feet[9]), feet[10], true)
 	_coat(hip, key[3])
 	if pose == "dash":
-		_arm(arm_r, hand_r + Vector2(0,5), true, pose, i)
+		_arm(arm_r, hand_r + Vector2(0,5), true, pose, cursor)
 		_face(chin, angle, pose, eye_closed, i)
 	else:
 		_face(chin, angle, pose, eye_closed, i)
-		_arm(arm_r, hand_r, true, pose, i)
+		_arm(arm_r, hand_r, true, pose, cursor)
 	end()
 
 
@@ -96,11 +117,14 @@ func _leg(hip: Vector2, sole: Vector2, angle: float, near: bool) -> void:
 	ink([-3,-0.5,5,-0.5], OCHRE if near else JADE,0.7)
 
 
-func _arm(shoulder: Vector2, hand: Vector2, near: bool, pose: String, i: int) -> void:
-	var turn := -1 if hand.x >= shoulder.x else 1
-	var elbow := hinge(shoulder, hand, 10.7, turn)
-	if pose == "reunion" and i >= 3 and near:
-		elbow = hand.lerp(shoulder,0.48) + Vector2(-1.5,3.2)
+func _arm(shoulder: Vector2, hand: Vector2, near: bool, pose: String, cursor: float) -> void:
+	# Roll the elbow through the depth plane as the wrist swings beneath
+	# the shoulder. Flipping the bend side in a single tick snaps the sleeve.
+	var turn := smoothstep(-6.0,6.0,hand.x - shoulder.x)
+	var elbow := hinge(shoulder,hand,10.7,1).lerp(hinge(shoulder,hand,10.7,-1),turn)
+	if pose=="reunion" and near:
+		var offered := hand.lerp(shoulder,0.48) + Vector2(-1.5,3.2)
+		elbow = elbow.lerp(offered,smoothstep(1.5,3.0,cursor))
 	var arm := elbow.direction_to(hand)
 	var rolled := elbow + arm * 3
 	var hand_angle := -8.0
@@ -112,7 +136,7 @@ func _arm(shoulder: Vector2, hand: Vector2, near: bool, pose: String, i: int) ->
 	var open := relaxed or pose == "fall" or pose == "dash" or pose == "defeat"
 	var grip := near and pose == "act"
 	if grip:
-		hand_angle = [0,4,11,21,0,-23,-53,-64][i]
+		hand_angle = Motion.Curves.sample([0,4,11,21,0,-23,-53,-64],cursor)
 	at()
 	taper(shoulder,elbow,7.8,6.6,sleeve,1.0)
 	dot(shoulder.x,shoulder.y,3.9,sleeve,0.5)
@@ -134,7 +158,8 @@ func _arm(shoulder: Vector2, hand: Vector2, near: bool, pose: String, i: int) ->
 	if open:
 		var thumb := -2.0
 		if near and pose == "reunion":
-			thumb = [-1.1,-1.1,-0.8,-0.6,-1.5,-1.7,-1.8,-1.9,-2.1,-2.4,-2.2,-1.9,-1.8,-2.1,-2.4,-2.1][i]
+			thumb = Motion.Curves.sample([-1.1,-1.1,-0.8,-0.6,-1.5,-1.7,-1.8,-1.9,
+				-2.1,-2.4,-2.2,-1.9,-1.8,-2.1,-2.4,-2.1],cursor)
 		cut([-2,-1.5,[-1.5,thumb-1,-1.1,thumb-0.4,-0.8,thumb],0,-0.6,2,-0.4,4,-1.4,[5,-1.7,5,0,3,0.8],[0.8,2.5,-1,1.3,-2,1.4]],flesh,0.6)
 		ink([-0.5,0.7,1.5,0.6,3.5,-0.4],SHADE,0.4)
 	else:

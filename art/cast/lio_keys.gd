@@ -3,6 +3,8 @@ extends RefCounted
 ## ticks, pelvis x/y, spine + skull angle, far/near boot x/y/angle,
 ## far/near palm x/y, scarf-tip x/y (neck-relative). Feet stay at y=0.
 
+const Curves := preload("res://art/cast/curves.gd")
+
 const CLIPS := {
 	"idle": [
 		[9,0,-24,4,-2, 5,0,0,-6,0,0, 14,-28,6,-24, -20,6],
@@ -18,13 +20,13 @@ const CLIPS := {
 		[3,0,-21,19,6, 14,-1,-11,-14,-5,35, -10,-20,17,-33, -29,-3],
 		[2,0,-19,20,8, 8,0,0,-16,-11,55, -12,-20,17,-31, -31,-5],
 		[2,0,-22,18,5, 3,0,0,-10,-15,52, 0,-19,10,-26, -31,-2],
-		[3,0,-24,17,2, -6,0,0,3,-11,22, 13,-26,-9,-21, -30,2],
-		[3,0,-25,16,3, -13,-3,23,13,-6,3, 18,-32,-14,-23, -28,3],
+		[3,0,-24,17,2, -1.667,0,0,3,-11,22, 13,-26,-9,-21, -30,2],
+		[3,0,-25,16,3, -8.917,0,0,13,-6,3, 18,-32,-14,-23, -28,3],
 		[3,0,-21,18,5, -14,-5,35,14,-1,-11, 20,-34,-12,-20, -29,0],
 		[2,0,-19,21,8, -16,-11,55,8,0,0, 19,-31,-11,-18, -31,-4],
 		[2,0,-22,20,6, -10,-15,52,3,0,0, 12,-26,-6,-20, -32,-2],
-		[3,0,-24,16,4, 3,-11,22,-6,0,0, -7,-22,10,-27, -31,2],
-		[3,0,-25,16,3, 13,-6,3,-13,-3,23, -14,-24,15,-32, -29,2],
+		[3,0,-24,16,4, 3,-11,22,-1.667,0,0, -7,-22,10,-27, -31,2],
+		[3,0,-25,16,3, 13,-6,3,-8.917,0,0, -14,-24,15,-32, -29,2],
 	],
 	"rise": [
 		[2,0,-19,22,1, 7,0,0,-5,0,0, -6,-17,8,-24, -25,-3],
@@ -108,32 +110,73 @@ const CLIPS := {
 }
 
 
-static func frame(pose: String, time: float, beat: int, progress: float) -> int:
-	if pose == "reunion":
-		return clampi(beat - 1, 0, 15)
+static func phase(pose: String, time: float, beat: float, progress: float) -> float:
+	if pose=="reunion":
+		return clampf(beat - 1.0,0.0,15.0)
 	var clip: Array = CLIPS[pose]
-	var duration := 0
+	var duration := 0.0
 	for row in clip:
 		duration += row[0]
-	var tick := floori(time * 60 + 0.00001)
-	if progress >= 0:
-		tick = floori(progress * duration + 0.00001)
-	elif pose == "idle" or pose == "run":
-		tick %= duration
+	var tick := progress * duration if progress>=0 else time * 60.0
+	if progress < 0 and pose in ["idle","run"]:
+		tick = fposmod(tick,duration)
+	if absf(tick - roundf(tick)) < 0.00001:
+		tick = roundf(tick)
 	for i in clip.size():
-		tick -= clip[i][0]
-		if tick < 0:
-			return i
-	return clip.size() - 1
+		var span: float = clip[i][0]
+		if tick < span:
+			return i + maxf(0.0,tick) / span
+		tick -= span
+	return clip.size()-1
+
+
+static func frame(pose: String, time: float, beat: float, progress: float) -> int:
+	return floori(phase(pose,time,beat,progress))
+
+
+static func sample(pose: String, cursor: float) -> Array:
+	# Honor each exposure length. The two looping clips also share the tangent
+	# across the seam, so the scarf never hesitates before an identical stride.
+	var rows: Array = CLIPS[pose]
+	var last := rows.size()-1
+	var loop := pose in ["idle","run"]
+	var i := floori(cursor)
+	var value: Array = rows[i].duplicate()
+	var u := cursor - i
+	if u==0.0 or (i==last and not loop):
+		return value
+	var a: Array = rows[i-1 if i or loop else 0]
+	var b: Array = rows[i]
+	var c: Array = rows[(i+1)%rows.size()]
+	var d: Array = rows[(i+2)%rows.size() if loop else mini(i+2,last)]
+	for j in range(1,b.size()):
+		value[j] = Curves.segment(a[j],b[j],c[j],d[j],u,a[0],b[0],c[0])
+	return value
 
 
 static func run_key(time: float, progress := -1.0) -> Array:
-	# Counter-translate the planted boot by the controller's ground speed
-	# between changes of drawing. The other boot keeps its airborne key.
-	var key: Array = CLIPS.run[frame("run",time,0,progress)].duplicate()
-	var step := floori(time * 60 + 0.00001) % 26
-	if progress >= 0.0:
-		step = clampi(floori(progress * 26 + 0.00001),0,25)
-	if step % 13 in range(3,10):
-		key[5 if step < 13 else 8] = 8.0 - (step % 13 - 3) * 145.0 / 60.0
+	# Anchor the sole at contact. The moving foot takes the trajectory in the
+	# key drawing and the planted one travels backwards exactly at ground speed.
+	var key := sample("run",phase("run",time,0,progress))
+	var tick := fposmod(time*60.0,26.0) if progress<0 else progress*26.0
+	var step := fposmod(tick,13.0)
+	if step >= 3.0 and step <= 10.0:
+		var boot := 5 if tick < 13.0 else 8
+		key[boot] = 8.0 - (step - 3.0) * 145.0 / 60.0
+		key[boot+1] = 0.0
+		key[boot+2] = 0.0
 	return key
+
+
+static func blend(key: Array, to: Array, weight: float) -> void:
+	for j in range(1,key.size()):
+		key[j] = lerpf(key[j],to[j],weight)
+
+
+static func airborne(pose: String, time: float, progress: float) -> Array:
+	var current := sample(pose,phase(pose,time,0,progress))
+	if pose=="fall" and progress>=0.0:
+		# Carry the head, curled leg and ribbon over the apex before gravity
+		# opens the arms. The feet remain pinned to the simulated root.
+		blend(current,CLIPS.rise.back(),1.0-smoothstep(0.0,0.22,progress))
+	return current
