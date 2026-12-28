@@ -27,3 +27,26 @@ func position(now:Vector2) -> Vector2:
 	if time_back>1.0:
 		return previous.lerp(older,time_back-1.0)
 	return now.lerp(previous,time_back)
+
+## Unit positions on the six-stop ring. Keep the shortest arc across 5 → 0
+## and retarget from the current drawing if another input arrives mid-move.
+class Orbit:
+	var start := 0.0
+	var finish := 0.0
+	var began := -1.0
+	var progress := 1.0
+
+	func follow(stop:float, now:float, snap:bool) -> float:
+		if snap or began<0 or now<began-1.5:
+			start = stop
+			finish = stop
+			began = now
+		progress = 1.0 if start==finish else clampf((now-began)/12.0,0.0,1.0)
+		var pos = lerpf(start,finish,smoothstep(0.0,1.0,progress))
+		var change = wrapf(stop-finish,-3.0,3.0)
+		if not is_zero_approx(change):
+			start = pos
+			finish += change
+			began = now
+			progress = 0
+		return pos

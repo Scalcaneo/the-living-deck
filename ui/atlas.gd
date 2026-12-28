@@ -2,6 +2,8 @@ extends "res://ui/duel.gd"
 
 var cards = []
 var hud
+var raised := Vector3.ZERO
+var last_duel := -1.0
 
 func _ready():
 	for i in 3:
@@ -15,20 +17,31 @@ func _ready():
 	refresh()
 
 func refresh():
-	for card in cards:
-		card.hide()
-		card.z_index=0
-		card.modulate=Color.WHITE
+	var playing = h.book=="game" and s.phase=="duel"
+	if not playing:
+		last_duel = -1.0
+		for card in cards:
+			card.z_index = 0
+			card.modulate = Color.WHITE
+			if h.book!="cover":
+				card.hide()
 	if h.book=="cover":
 		cards[0].show_at(1,643,411+4*sin(clock),227,-18+sin(clock)*1.1)
 		cards[1].show_at(2,1083,412+5*cos(clock),227,18+cos(clock)*1.2)
 		cards[2].show_at(0,865,330+6*sin(clock+.8),248,-2+sin(clock)*.7)
-	elif h.book=="game" and s.phase=="duel":
+	elif playing:
+		# Input and foreground order change immediately. The paper catches up
+		# over eight ticks, reversing from its present height on rapid cycling.
+		var snap = opts.quiet or last_duel<0 or last_duel>world_time+1.5
+		var delta = 1.0 if snap else maxf(0.0,world_time-last_duel)/8.0
+		last_duel = world_time
 		for i in 3:
 			var chosen = s.selected==i
-			cards[i].show_at(i,640+108*(i-1),92 if chosen else 77,102 if chosen else 85,(i-1)*9,s.choice[s.ids[i]],chosen)
+			raised[i] = move_toward(raised[i],float(chosen),delta)
+			var rise = smoothstep(0.0,1.0,raised[i])
+			cards[i].show_at(i,640+108*(i-1),77+15*rise,85+17*rise,(i-1)*9,s.choice[s.ids[i]],chosen)
 			cards[i].z_index = 2 if chosen else 1
-			cards[i].modulate = Color.WHITE if chosen else Color("bcc5c7")
+			cards[i].modulate = Color("bcc5c7").lerp(Color.WHITE,rise)
 	hud.z_index = 3
 	queue_redraw()
 	hud.queue_redraw()

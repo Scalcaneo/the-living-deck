@@ -9,6 +9,10 @@ const NAMES = [["Reed wall","Double leap"],["Mend","Return stitch"],["Twin shell
 const TRACKS = ["base","guard","explore"]
 const REUNION = [Vector2(.4,.17),Vector2(.16,.1),Vector2(.43,.11)]
 
+const Orbit = preload("res://ui/motion.gd").Orbit
+var arrivals := [Orbit.new(),Orbit.new(),Orbit.new()]
+var nest_route := Orbit.new()
+
 func controls():
 	draw_rect(Rect2(0,642,1280,78),Color("061725f9"))
 	line(0,642,1280,642,Color("ac8b55"))
@@ -72,6 +76,11 @@ func pin_icon(p,c):
 	draw_circle(p+Vector2(5,-6),5,c,true,-1,true)
 	draw_circle(p+Vector2(4,-7),1.6,NIGHT)
 
+func portrait(index,p):
+	var id = s.ids[index]
+	beasts.draw(self,id,p+Vector2(0,[37,33,25][index]),87,clock,s.choice[id],
+		-1 if s.stops[index] in [2,3,4] else 1)
+
 func migration():
 	var plan = s.phase=="plan"
 	var stats = h.game.forecast_route() if plan else s
@@ -87,7 +96,19 @@ func migration():
 		else:
 			draw_line(p,station(a+.024),Color(GOLD,.89),2.6,true)
 	var trail_time = float(s.t) if h.stepping or s.phase=="torn" else world_time
-	var current_pos = station(PI + TAU*trail_time/1440.0)
+	var now = h.elapsed-h.motion.time_back
+	var step = nest_route.follow(trail_time/240.0,now,plan or opts.quiet or not h.stepping)
+	var current_pos = station(PI+TAU*step/6.0)
+	var moving = []
+	var placement = []
+	for i in 3:
+		var to = s.stops[i]
+		var pos = arrivals[i].follow(to,now,not plan or opts.quiet)
+		var angle = PI+TAU*pos/6.0
+		var lift = sin(arrivals[i].progress*PI)
+		var side = 33.0 if i==s.selected else -24.0
+		placement.append(station(angle)+Vector2.from_angle(angle)*side*lift)
+		if lift>.0001: moving.append(i)
 	for i in 6:
 		var p = station(PI+TAU*i/6)
 		var index = s.stops.find(i)
@@ -102,8 +123,8 @@ func migration():
 		ring(p.x,p.y,58,GOLD if selected else border,3 if selected else 1.5)
 		ring(p.x,p.y,52,Color(border,.44))
 		if index>=0:
-			var id = s.ids[index]
-			beasts.draw(self,id,p+Vector2(0,[37,33,25][index]),87,clock,s.choice[id],-1 if i in [2,3,4] else 1)
+			if index not in moving:
+				portrait(index,p)
 		elif danger:
 			pin_icon(p+Vector2(0,-14),CORAL)
 			center(p.x,p.y+19,"−1 stitch",17,CORAL,BOLD,78)
@@ -115,6 +136,9 @@ func migration():
 		if danger: pin_icon(p+Vector2(11,57),CORAL)
 		else: ink(p.x+12,p.y+59,18)
 		if plan: hit(Rect2(p-Vector2(60,60),Vector2(120,127)),"place"+str(i))
+	for i in moving:
+		if i!=s.selected: portrait(i,placement[i])
+	if s.selected in moving: portrait(s.selected,placement[s.selected])
 	if not plan:
 		nest(current_pos+Vector2(0,-49))
 		ring(current_pos.x,current_pos.y,64,IVORY,3)

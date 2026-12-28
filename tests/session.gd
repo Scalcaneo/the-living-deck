@@ -87,6 +87,30 @@ func run() -> void:
 	await migration()
 	await slow_inputs()
 	await challenge()
+	restart()
+	host.prefs.quiet=false
+	host.prefs.slow=false
+	host.start_journey(false)
+	tap("use")
+	tap("act")
+	tap("use")
+	host.ui.refresh()
+	var a = host.s.selected
+	tap("next")
+	var b = host.s.selected
+	host.ui.refresh()
+	for tick in 3: host.process_keys({})
+	host.ui.refresh()
+	var cards = host.ui.cards
+	verify(cards[b].z_index==2 and cards[b].position.y>77 and cards[b].position.y<92,
+		"immediate selection while rising")
+	verify(is_equal_approx(cards[b].position.y+cards[a].position.y,169.0),"balanced card heights")
+	tap("prev")
+	host.ui.refresh()
+	verify(cards[a].z_index==2 and cards[b].position.y>77,"reverse in mid-flip")
+	host.prefs.quiet=true
+	host.ui.refresh()
+	verify(cards[a].position.y==92 and cards[b].position.y==77, "quiet mode seats cards immediately")
 	for slot in ["journey", "options", "practice"]:
 		for suffix in ["", ".bak", ".tmp", ".bak.tmp"]:
 			var path: String = prefix + slot + suffix

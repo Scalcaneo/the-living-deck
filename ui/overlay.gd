@@ -105,7 +105,7 @@ func fan():
 	hit(Rect2(814,41,77,87),"next")
 	for i in 3:
 		var x = 640+108*(i-1)
-		var y = 92 if s.selected==i else 77
+		var y = get_parent().cards[i].position.y
 		hit(Rect2(x-46,y-61,92,122),"select"+str(i))
 		if s.pinned==i:
 			draw_line(Vector2(x-14,y-2),Vector2(x+18,y-48),NIGHT,9,true)
@@ -122,7 +122,7 @@ func fan():
 			lozenge(x,y+81,5,5,IVORY)
 
 func unfold():
-	var k = 1-h.fold/23.0
+	var k = clampf(1-(h.fold+h.motion.time_back)/23.0,0,1)
 	var x = 1280*(1-smoothstep(.0,1.0,k))
 	var width = 4+56*sin(PI*k)
 	draw_rect(Rect2(0,0,x,720),Color("eedeb3"))
