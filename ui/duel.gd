@@ -291,6 +291,13 @@ func status():
 		txt(42,151,"Practice   ·   Phase %d"%s.practice,20,GOLD,BOLD)
 	elif s.challenge:
 		txt(42,151,"No memory",20,GOLD,BOLD)
+	else:
+		var line_y = 149
+		for event in s.events.slice(-18):
+			if event.kind=="imprint" and s.t-event.tick<105:
+				var what = event.id.capitalize()+"   +1 "+event.track.capitalize()
+				txt(42,line_y,what,21,MINT,BOLD,304)
+				line_y += 28
 	txt(1234,55,"Director Orra",41,IVORY,serif,350,2)
 	for i in 15:
 		draw_rect(Rect2(1231-(15-i)*22,81,20,14),CUE if i<s.hp else Color("314e5c"))
@@ -361,10 +368,13 @@ func outcome():
 	if s.practice:
 		center(628,326,"Practice complete   ·   Your journal is unchanged.",21,IVORY,BOLD,658)
 	else:
-		var count=0
+		var gains = []
 		for e in s.events:
-			if e.kind=="memory": count+=1
-		var msg = "No memory challenge" if s.challenge else ("Memories saved   ·   %d new marks"%count if count else "Memories kept")
+			if e.kind=="memory":
+				gains.append(e.id.capitalize()+" +1 "+e.get("track","memory").capitalize())
+		var msg = "No memory challenge" if s.challenge else "Memories kept"
+		if gains:
+			msg = "   ·   ".join(gains)
 		center(628,326,msg,21,IVORY,BOLD,664)
 	command(262,677,"use","Try again" if s.practice else ("Camp" if victory else "Retry at camp"),258,true)
 	command(560,677,"act","Title" if s.practice else "Plan another route",298)

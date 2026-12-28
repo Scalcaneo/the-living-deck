@@ -60,7 +60,12 @@ func place(index: int, stop: int) -> void:
 
 
 func preview() -> Dictionary:
-	var result := {"ink": 1, "stitches": HEARTS}
+	var forecast := forecast_route()
+	return {"ink":forecast.ink, "stitches":forecast.stitches}
+
+
+func forecast_route() -> Dictionary:
+	var result := {"ink": 1, "stitches": HEARTS, "visits":[0,0,0]}
 	for visit in 12:
 		_arrive(result, visit, false)
 		if result.stitches == 0:
@@ -103,6 +108,8 @@ func _next_stop() -> void:
 
 func _arrive(result: Dictionary, visit: int, live: bool) -> void:
 	var index: int = s.stops.find(visit % 6)
+	if not live and index >= 0:
+		result.visits[index] += 1
 	if visit % 2 == 0:
 		if index >= 0:
 			result.ink = mini(INK_CAP, result.ink + 1)
@@ -123,6 +130,9 @@ func _remember(id: String, track_name: String, source := "duel") -> void:
 	var key := "%d/%s/%s/%s" % [s.encounter, id, source, track_name]
 	if not s.awards.has(key) and not s.pending.has(key):
 		s.pending[key] = {"id": id, "track": track_name}
+		if source == "duel":
+			_event("imprint", id)
+			s.events.back().track = track_name
 
 
 func _bank() -> void:
@@ -132,6 +142,7 @@ func _bank() -> void:
 			s.awards[key] = true
 			s.mem[gain.id][gain.track] += 1
 			_event("memory", gain.id)
+			s.events.back().track = gain.track
 	s.pending.clear()
 
 

@@ -74,7 +74,7 @@ func pin_icon(p,c):
 
 func migration():
 	var plan = s.phase=="plan"
-	var stats = h.game.preview() if plan else s
+	var stats = h.game.forecast_route() if plan else s
 	draw_rect(SCREEN,Color("0419278e"))
 	txt(48,71,"The Folding Marsh",55,IVORY,serif)
 	txt(51,108,"Block pins at odd stops. Gather ink at even stops.",23,CHALK,SANS,706)
@@ -115,11 +115,13 @@ func migration():
 		else: ink(p.x+12,p.y+59,18)
 		if plan: hit(Rect2(p-Vector2(60,60),Vector2(120,127)),"place"+str(i))
 	if not plan:
-		nest(current_pos+Vector2(0,41))
+		nest(current_pos+Vector2(0,-49))
 		ring(current_pos.x,current_pos.y,64,IVORY,3)
 	else:
 		nest(Vector2(405,292))
 	var title = "After two laps" if plan else "Lap %d of 2" % s.lap
+	if not stats.stitches:
+		title = "Nest at risk" if plan else "Nest torn"
 	center(405,346,title,35,IVORY,serif)
 	divider(405,366,206)
 	center(345,412,str(stats.stitches)+"/4",37,GOLD,BOLD)
@@ -128,7 +130,7 @@ func migration():
 	center(472,412,str(stats.ink)+"/5",37,MINT,BOLD)
 	center(467,437,"Ink",19,CHALK)
 	pane(Rect2(796,61,438,540))
-	center(1015,118,"Station your cards" if plan else "On the move",37,IVORY,serif,379)
+	center(1015,118,"Station your cards" if plan else ("On the move" if stats.stitches else "Journey ended"),37,IVORY,serif,379)
 	for i in 3:
 		var id=s.ids[i]
 		var p = s.stops[i]
@@ -141,7 +143,7 @@ func migration():
 			path(bevel(rect.grow(-4),5),Color(GOLD,.52))
 		beasts.draw(self,id,Vector2(876,y+[84,78,71][i]),78,clock,s.choice[id])
 		txt(933,y+40,id.capitalize(),32,IVORY,serif)
-		txt(934,y+69,("Guard   ·   Pin" if s.challenge or s.mem[id].guard==2 else "Guard   +%d marks"%(2-s.mem[id].guard)) if p%2 else "Forage   +2 ink",18,GOLD if p%2 else MINT,BOLD,161)
+		txt(934,y+69,station_label(i,stats,plan),18,GOLD if p%2 else MINT,BOLD,161)
 		center(1150,y+58,p,32,IVORY,BOLD)
 		if plan:
 			hit(rect,"select"+str(i))
@@ -174,6 +176,27 @@ func migration():
 	if plan:
 		txt(590,689,key("prev")+" / "+key("next")+"   Card      ·      "+key("left")+" / "+key("right")+"   Move",22,IVORY,BOLD,468)
 
+func station_label(i, stats, plan):
+	var id = s.ids[i]
+	var guards = s.stops[i]%2==1
+	if plan:
+		var visits = stats.visits[i]
+		if not guards:
+			return "Forage   +%d ink"%visits
+		var marks = mini(visits,2-s.mem[id].guard)
+		if not marks or s.challenge:
+			return "Guard   ·   Pin"
+		return "Guard   +%d mark"%marks+("s" if marks!=1 else "")
+	var visits = 0
+	for e in stats.events:
+		if e.id==id and e.kind in ["guard","forage"]:
+			visits+=1
+	if not visits:
+		return "Waiting" if stats.stitches else "Unvisited"
+	if not guards:
+		return "Gathered %d ink"%visits
+	return "Blocked %d pin"%visits+("s" if visits!=1 else "")
+
 func camp():
 	draw_rect(SCREEN,Color("091c2d6b"))
 	var index = s.selected
@@ -182,7 +205,7 @@ func camp():
 	var show_response = h.preview>=0
 	var active = h.preview if show_response else TRACKS.find(track)
 	txt(50,75,"Reedbank camp",56,IVORY,serif)
-	txt(52,110,"Take your time. Change a learned response whenever you return.",21,CHALK,SANS,633)
+	txt(52,110,"Your companions keep their original gifts on this journey." if s.challenge else "Take your time. Change a learned response whenever you return.",21,CHALK,SANS,633)
 	for i in 3:
 		var selected = i==index
 		var x = 153+189*i
@@ -230,7 +253,7 @@ func camp():
 	txt(726,105,"Companion memory" if not s.challenge else "No memory challenge",35,IVORY,serif,362)
 	ink(1141,94,28)
 	txt(1163,103,str(s.ink)+"/5",25,MINT,BOLD)
-	txt(727,141,"Choose a response with "+key("left")+" / "+key("right")+". Two marks unlock it.",20,PALE,SANS,477)
+	txt(727,141,"Only base actions are active. Browse the other poses." if s.challenge else "Choose a response with "+key("left")+" / "+key("right")+". Two marks unlock it.",20,PALE,SANS,477)
 	for j in 3:
 		var kind=TRACKS[j]
 		var learned = j==0 or s.mem[id][kind]>=2
