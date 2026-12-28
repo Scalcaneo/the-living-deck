@@ -70,7 +70,6 @@ func paint() -> void:
 	base *= Transform2D(-0.048*breath+0.13*lean,Vector2(12,-93))
 	_face(fold, breath)
 	base = home
-	part(Vector2(7*stride,0))
 	_leg(stride, cock, brace)
 
 func _torso(shift: Vector2, angle: float) -> Transform2D:
@@ -122,7 +121,7 @@ func _leg(stride: float, cock: bool, brace: bool) -> void:
 	p([-53,-19,[-25,-20,-18,-42,-16,-50],[-6,-24,-35,-23,-28,-13]],FLANK,0)
 	for i in 5:
 		l([-53+i*4,-38-i*2,-48+i*4,-42-i*2],FLANK,1.25)
-	part(Vector2(7*stride,0),-0.36 if cock else 0.0,Vector2(-47,-10))
+	part(Vector2.ZERO,-0.36 if cock else 0.0,Vector2(-47,-10))
 	p([-56,-17,[-35,-11,-15,-17,6,-14],[28,-18,38,-8,30,-3],[21,0,-48,0,-52,-4],[-58,-7,-59,-14,-56,-17]],FUR,3.2)
 	p([2,-13,[14,-11,26,-17,31,-7],29,-4,2,-3],CHEST,0)
 	l([20,-9,22,-2,26,-4],FLANK,1.6)
