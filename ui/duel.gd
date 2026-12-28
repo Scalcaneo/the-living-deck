@@ -10,10 +10,10 @@ var feet:Vector2
 
 func battlefield():
 	timing = h.game.score()
-	feet = Vector2(s.x,s.y)*2
+	feet = h.motion.position(Vector2(s.x,s.y))*2
 	age.clear()
 	for e in s.events.slice(-32):
-		age[e.kind] = s.t-e.tick
+		age[e.kind] = maxf(0.0,world_time-e.tick)
 		if e.kind=="borrow": last_borrow = e.id
 	draw_texture_rect(ARENA,SCREEN,false)
 	if opts.contrast:
@@ -56,27 +56,32 @@ func stage():
 		sprout(pos,pos+Vector2(d*18,-130),Color("92a970"))
 
 func director():
-	var b = timing.beat
+	var tick = timing.beat
+	var b = maxf(0.0,tick-h.motion.time_back)
 	var pins = timing.pins
 	var pose = "idle"
 	var p = 0.0
 	if s.phase=="won":
 		pose = "defeat"
-		p = h.leaf_tick/144.0
+		p = page_time/144.0
 	elif s.phase=="duel":
-		if b<pins[0]:
+		if tick<pins[0]:
 			pose = "breath"
 			p = float(b)/pins[0]
 		elif timing.aim:
 			pose = "delay"
 			p = (b-pins[2]+42.0)/42
-		elif b<pins[2]+23 and b<timing.crouch:
-			pose = "fire"
-			p = (b-(pins[2] if b>=pins[2] else (pins[1] if b>=pins[1] else pins[0])))/26.0
-		elif b>=timing.crouch and b<timing.crease:
+		elif tick<pins[2]+(24 if timing.delayed else 23) and tick<timing.crouch:
+			pose = "delayed_fire" if tick>=pins[2] and timing.delayed else "fire"
+			var shot = pins[2] if tick>=pins[2] else (pins[1] if tick>=pins[1] else pins[0])
+			p = (b-shot)/(23.0 if shot==pins[2] else 27.0)
+		elif tick<timing.crouch and not timing.delayed:
+			pose = "recover"
+			p = (b-pins[2]-23.0)/(timing.crouch-pins[2]-23.0)
+		elif tick>=timing.crouch and tick<timing.crease:
 			pose = "crease"
 			p = (b-timing.crouch)/float(timing.crease-timing.crouch)
-		elif b>=timing.crease and b<timing.start:
+		elif tick>=timing.crease and tick<timing.start:
 			pose = "slam"
 			p = (b-timing.crease)/54.0
 		elif timing.open:
@@ -85,25 +90,28 @@ func director():
 			if age.get("damage",100)<12:
 				pose = "hurt"
 				p = age.damage/12.0
+		elif tick>=timing.end:
+			pose = "close"
+			p = (b-timing.end)/60.0
 	if timing.open and s.phase=="duel":
 		draw_circle(Vector2(1100,495),101,Color(GOLD,.12),true,-1,true)
 		ring(1100,495,103,Color(IVORY,.64),2)
-	actors.orra(self,Vector2(1100,620),320,s.t/60.0,pose,clampf(p,0,1))
+	actors.orra(self,Vector2(1100,620),320,world_time/60.0,pose,clampf(p,0,1))
 
 func illustrator():
 	var pose = "idle"
 	var stride = -1.0
 	var progress = -1.0
-	var t = s.t/60.0
+	var t = world_time/60.0
 	if s.phase=="lost":
 		pose = "defeat"
-		progress = minf(1,h.leaf_tick/43.0)
+		progress = minf(1,page_time/43.0)
 	elif s.phase=="won":
 		pose = "relief"
-		progress = minf(1,h.leaf_tick/65.0)
+		progress = minf(1,page_time/65.0)
 	elif s.dash:
 		pose = "dash"
-		progress = 1-s.dash/9.0
+		progress = maxf(0.0,1-(s.dash+h.motion.time_back)/9.0)
 		if not opts.quiet:
 			for i in 5:
 				var y = feet.y-15-i*13
@@ -111,10 +119,6 @@ func illustrator():
 	elif age.get("hit",100)<14:
 		pose = "hurt"
 		progress = age.hit/14.0
-	elif s.act_cd>11:
-		pose = "act"
-		progress = 1-s.act_cd/24.0
-		if s.grounded and s.vx: stride = t
 	elif not s.grounded:
 		pose = "rise" if s.vy<0 else "fall"
 		progress = clampf(1+s.vy/370.0 if s.vy<0 else s.vy/270.0,0,1)
@@ -123,9 +127,16 @@ func illustrator():
 		progress = age.land/9.0
 	elif s.vx:
 		pose = "run"
+	var locomotion = pose
+	var leg_progress = progress
+	if s.act_cd>0 and s.phase=="duel" and pose not in ["dash","hurt"]:
+		pose = "act"
+		progress = maxf(0.0,1-(s.act_cd+h.motion.time_back)/24.0)
+		if s.grounded and s.vx:
+			stride = t
 	if s.grounded:
 		line(feet.x-24,feet.y,feet.x+24,feet.y,NIGHT,4)
-	actors.lio(self,feet,124,t,pose,s.facing,0,progress,stride)
+	actors.lio(self,feet,124,t,pose,s.facing,0,progress,stride,locomotion,leg_progress)
 	if s.phase!="duel":
 		return
 	var pivot = feet-Vector2(0,32)
@@ -143,7 +154,7 @@ func illustrator():
 			path(outline,MINT,4)
 	if s.net:
 		for i in range(13):
-			var d = Vector2.from_angle(i*PI/6+s.t*.009)
+			var d = Vector2.from_angle(i*PI/6+world_time*.009)
 			draw_line(pivot+d*144,pivot+d*176,Color(MINT,.8),1.6,true)
 			draw_circle(pivot+d*176,4.5,IVORY)
 		for j in 2:
@@ -158,7 +169,7 @@ func illustrator():
 		center(feet.x,feet.y-139,key("jump")+"  Leap",19,IVORY,BOLD,136)
 
 func projectile(shot):
-	var point = Vector2(shot.x,shot.y)*2
+	var point = (Vector2(shot.x,shot.y)-Vector2(shot.vx,shot.vy)*h.motion.time_back/60.0)*2
 	var dir = Vector2(shot.vx,shot.vy).normalized()
 	match shot.kind:
 		"crease":
@@ -234,7 +245,7 @@ func tracks():
 			var start = Vector2(640+(s.pinned-1)*108,133)
 			if not opts.quiet:
 				for i in range(8):
-					var dt=s.t-s.pin_at-i*6
+					var dt=world_time-s.pin_at-i*6
 					if dt<0 or dt>=65: continue
 					var point = start.lerp(dest,(i+1)/9.0)+Vector2(13*(-1 if i%2 else 1),0)
 					print_track(id,point,30,Color(SPARK,1-dt/65.0),PI-.47*sign(x-640))
@@ -254,7 +265,7 @@ func tracks():
 
 func effects():
 	for e in s.events.slice(-17):
-		var ticks = s.t-e.tick
+		var ticks = world_time-e.tick
 		if ticks<0 or ticks>=24: continue
 		var p = Vector2(e.x,e.y)*2
 		var k = ticks/24.0

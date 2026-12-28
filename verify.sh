@@ -15,7 +15,7 @@ fixture() {
     timeout 90 "$engine" "$@" --script "tests/$name.gd" -- --test 2>&1 | tee ".work/$name.log"
     if grep -q 'ERROR:' ".work/$name.log"; then exit 1; fi
 }
-for test_case in rules rules_replay cycle archive inputs session cast walkthrough; do
+for test_case in rules rules_replay cycle archive inputs session motion cast walkthrough; do
     fixture "$test_case" --headless --fixed-fps 60
 done
 fixture sound --headless

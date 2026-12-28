@@ -15,7 +15,7 @@ func controls():
 	command(1103,681,"pause","Pause",160)
 
 func prologue():
-	var time = h.leaf_tick/60.0
+	var time = page_time/60.0
 	var t = 1.0 if opts.quiet else smoothstep(.4,2.3,time)
 	draw_rect(SCREEN,Color("0519278b"))
 	var rect = Rect2(123,84,1034,548)
@@ -86,7 +86,8 @@ func migration():
 			path([p-d*5+d.orthogonal()*7,p+d*4,p-d*5-d.orthogonal()*7],IVORY,2.6)
 		else:
 			draw_line(p,station(a+.024),Color(GOLD,.89),2.6,true)
-	var current_pos = station(PI + TAU*(s.stop+s.t%240/240.0)/6)
+	var trail_time = float(s.t) if h.stepping or s.phase=="torn" else world_time
+	var current_pos = station(PI + TAU*trail_time/1440.0)
 	for i in 6:
 		var p = station(PI+TAU*i/6)
 		var index = s.stops.find(i)
@@ -223,7 +224,7 @@ func camp():
 	if show_response:
 		lesson(index,active)
 	else:
-		var beat = clampi(1+int(h.leaf_tick/6),1,16)
+		var beat = clampf(1.0+page_time/6,1,16)
 		if opts.quiet: beat=16
 		var foot = Vector2(215,floor_y)
 		var palm = foot+actors.palm(12)*5.1

@@ -13,6 +13,7 @@ var prefs = {"slow":false,"tells":false,"toggle":false,"contrast":false,"large":
 var archive = preload("res://archive.gd").new()
 var keys = preload("res://bindings.gd").new()
 var game = Game.new()
+var motion = preload("res://ui/motion.gd").new()
 var s:Dictionary:
 	get: return game.s
 var book = "game"
@@ -297,12 +298,24 @@ func _physics_process(_delta):
 		else:
 			edge[mouse_action] = true
 		mouse_action = ""
+	var was_duel = s.phase=="duel"
+	var feet = Vector2(s.x,s.y)
+	var tick = s.t
 	if ignore_input>0:
 		ignore_input -= 1
 	elif not mark:
 		process_keys(edge)
-	if ui:
-		ui.refresh()
+	motion.record(was_duel,tick,feet,s)
+
+func _process(_delta):
+	if not is_physics_processing() or not ui:
+		return
+	if menu not in ["","cover"] or timeline:
+		motion.time_back = 0
+	else:
+		motion.phase(Engine.get_physics_interpolation_fraction(),
+			prefs.slow and s.phase in ["route","duel"],slow_clock)
+	ui.refresh()
 
 func process_keys(edge:Dictionary):
 	if edge.has("debug_view"):
