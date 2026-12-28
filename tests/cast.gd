@@ -14,8 +14,8 @@ const LIO_COUNTS = {
 	"act": 8, "hurt": 4, "defeat": 10, "relief": 5, "reunion": 16,
 }
 const ORRA_TICKS = {
-	"idle":60, "breath":60, "fire":27, "delay":42, "crease":66,
-	"slam":54, "open":180, "hurt":12, "defeat":144,
+	"idle":60, "breath":60, "fire":27, "delay":42, "delayed_fire":23, "recover":43,
+	"crease":66, "slam":54, "open":180, "hurt":12, "close":60, "defeat":144,
 }
 const TOLERANCE := 1.0
 
@@ -32,6 +32,7 @@ func _initialize() -> void:
 	_verify_lio()
 	_verify_curves()
 	_verify_orra()
+	_verify_transitions()
 	_verify_footwork()
 	print("Actor keys, palette, grip sockets and moving foot plants: ", "FAIL" if failed else "OK")
 	quit(int(failed))
@@ -121,6 +122,36 @@ func _verify_orra() -> void:
 				check(key.split > 0.95,"Missing held finger")
 			if clip == "defeat" and t == 1:
 				check(key.latch == 1 and key.open == 1,"Press still fastened")
+
+
+func _verify_transitions() -> void:
+	# Compare at one shared breath phase to isolate differences at the seam.
+	var links := [
+		["idle","breath"],["breath","fire"],["fire","fire"],["fire","delay"],
+		["delay","delayed_fire"],["fire","recover"],["recover","crease"],
+		["delayed_fire","crease"],["crease","slam"],["slam","open"],
+		["open","hurt"],["hurt","open"],["open","close"],["close","idle"],
+		["open","defeat"],
+	]
+	for pair in links:
+		var end := Press.joints(pair[0],1.4,1.0)
+		var start := Press.joints(pair[1],1.4,0.0)
+		for field in ["shift","head","lower","upper"]:
+			check(end[field].is_equal_approx(start[field]),"%s / %s moves %s"%[pair[0],pair[1],field])
+		for field in ["wing","dip","tilt","jaw","fan","aperture","fingers","split"]:
+			check(is_equal_approx(end[field],start[field]),"%s / %s changes %s"%[pair[0],pair[1],field])
+	# Opening the shell is physical. Its green cue must match the exact
+	# damage window, including a possible interruption by a hit.
+	for pose in ORRA_TICKS:
+		var duration: int = ORRA_TICKS[pose]
+		var previous := Press.joints(pose,0,0)
+		for tick in range(1,duration+1):
+			var key := Press.joints(pose,tick/60.0,tick/float(duration))
+			for channel in ["head","shift","lower","upper"]:
+				check(previous[channel].distance_to(key[channel])<10.0,pose+" jumps at "+str(tick))
+			if pose!="defeat":
+				check(key.open==float(pose in ["open","hurt"]),pose+" incorrect armor cue")
+			previous = key
 
 
 func _verify_footwork() -> void:

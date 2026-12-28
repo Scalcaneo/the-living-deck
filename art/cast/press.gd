@@ -8,9 +8,10 @@ const STEEL := Color("58838b")
 const ROSE := Color("ecb387")
 const VELVET := Color("472d46")
 const BEACON := Color("d6fa87")
+# Reference sheet sample counts. The live rig samples continuous curves.
 const BEATS := {
-	"idle": 12, "breath": 12, "fire": 6, "delay": 9, "crease": 14,
-	"slam": 11, "open": 36, "hurt": 4, "defeat": 25,
+	"idle": 12, "breath": 12, "fire": 6, "delay": 9, "delayed_fire": 5,
+	"recover": 9, "crease": 14, "slam": 11, "open": 36, "hurt": 4, "close": 12, "defeat": 25,
 }
 
 
@@ -18,108 +19,126 @@ static func settle(t: float) -> float:
 	return smoothstep(0.0,1.0,t)
 
 
+static func pulse(t: float, peak: float, end: float) -> float:
+	return smoothstep(0,peak,t) * (1.0-smoothstep(peak,end,t))
+
+
 static func joints(pose: String, time: float, progress: float) -> Dictionary:
-	var frames: int = BEATS.get(pose,12)
-	var t := clampf(roundf(progress * (frames - 1)) / (frames - 1),0,1)
-	var air := sin(floorf(time * 12.0) * 0.24)
+	var t := clampf(progress,0.0,1.0)
+	var air := sin(time * 2.88)
 	var shift := Vector2(0,air * 1.2)
 	var head := Vector2(-12,-147 + air * 2)
 	var tilt := -3.0 + air * 3
 	var dip := 0.0
 	var wing := 2 + air * 2
+	var fan := 0.0
 	var lower := Vector2(-26,-56 + air * 2)
 	var upper := Vector2(-16,-65 + air)
 	var fingers := 0.15
 	var open := 0.0
-	var spread := 0.0
+	var aperture := 0.0
 	var split := 0.0
 	var latch := 0.0
 	var jaw := 0.0
+	var reach := 0.0
+	var wrist := 0.0
 	match pose:
-		"breath":
-			var inhale := settle(t / 0.8)
-			shift += Vector2(3,-4) * inhale
-			head += Vector2(3,-5) * inhale
-			tilt += 8 * inhale
-			wing -= 20 * inhale
-			dip += 8 * inhale
-			lower = lower.lerp(Vector2(-22,-67),settle(t * 2.5))
-			upper = upper.lerp(Vector2(-22,-79),settle(t * 2.5))
-			spread = settle((t-0.34) / 0.66)
-			lower += Vector2(-5,3) * spread
-			upper += Vector2(-7,-3) * spread
-			fingers += 0.85 * spread
-			jaw = spread * 5
-		"fire", "delay":
-			var delayed := pose == "delay"
-			var recoil := sin(PI * settle(t))
-			shift += Vector2(2 + recoil * 3,-3)
-			head += Vector2(2 - recoil * 8,-4 + recoil * 5)
-			tilt += 6 - recoil * 13
-			wing -= 17 + recoil * 7
-			lower = Vector2(-25,-64) + recoil * Vector2(5,5)
-			upper = Vector2(-29,-82) - recoil * Vector2(9,-3)
-			fingers = 1 - recoil * 0.65
-			spread = 1.0
-			jaw = 4 + recoil * 8
-			if delayed:
-				split = settle(t * 3)
-				upper = Vector2(-30,-78) + Vector2(-6,0) * split
-				fingers = 0.08
-				tilt = -12
-				jaw = 8
-		"crease":
-			var crouch := settle(t * 1.4)
-			var brace := settle((t-0.5)*2)
-			shift += Vector2(-7,22) * crouch
-			head += Vector2(-14,24) * crouch
-			tilt -= 15 * crouch
-			dip -= 17 * crouch
-			wing -= 30 * crouch
-			lower = lower.lerp(Vector2(-25,-30),crouch)
-			upper = upper.lerp(Vector2(-24,-40),crouch)
-			lower += Vector2(-8,-12) * brace
-			upper += Vector2(-8,-12) * brace
-			fingers = 0.4 * (1 - brace)
-		"slam":
-			var return_up := settle((t-0.2)/0.8)
-			var strike := 1.0 - return_up
-			shift += Vector2(-10,32) * strike
-			head += Vector2(-16,49) * strike
-			tilt -= 30 * strike
-			dip -= 25 * strike
-			wing -= 47 * strike + 2 * sin(t * PI)
-			upper = upper.lerp(Vector2(-25,-16),strike)
-			lower = lower.lerp(Vector2(-26,-6),strike)
-			fingers = 0.1
-		"open", "hurt":
-			var flinch := (1.0 - t) if pose == "hurt" else 0.0
-			open = 1.0
-			dip = 5 + 8 * flinch
-			shift += Vector2(4 + flinch * 4,-2 + flinch * 2)
-			head += Vector2(10 + flinch * 9,-2)
-			tilt += 13 + flinch * 8
-			wing -= 20 - flinch * 9
-			upper = Vector2(24 + flinch * 4,-49 + air)
-			lower = Vector2(-24,-47 + air * 2)
-			fingers = 0.72
+		"breath","fire","delay","delayed_fire","recover":
+			# All five segments pass through the same loaded pose. The blades
+			# trail the impact and the index finger alone holds the last pin.
+			var breath := t if pose=="breath" else 1.0
+			var inhale := settle(breath/0.8)
+			var align := settle(breath*2.5)
+			var spread := settle((breath-0.34)/0.66)
+			var tension := 1.0
+			var recoil := 0.0
+			var held := 0.0
+			if pose=="fire" or pose=="delayed_fire":
+				recoil = pulse(t,0.23,0.84)
+				fan = pulse(t,0.38,0.88)
+			if pose=="delay":
+				held = settle(t*4.0)
+			elif pose=="delayed_fire":
+				held = 1.0-settle(t*4.0)
+				tension = 1.0-smoothstep(0.28,0.84,t)
+			elif pose=="recover":
+				tension = 1.0-settle(t)
+			shift += Vector2(3+recoil*3,-4)*inhale*tension
+			head += Vector2(3-recoil*8,-5+recoil*5)*inhale*tension
+			tilt += (8-recoil*13-held*17)*inhale*tension
+			wing -= (20*inhale+fan*7)*tension
+			dip += (8*inhale-recoil*5)*tension
+			lower = lower.lerp(Vector2(-22,-67),align*tension)
+			upper = upper.lerp(Vector2(-22,-79),align*tension)
+			lower += (Vector2(-5,3)*spread + recoil*Vector2(5,5))*tension
+			upper += (Vector2(-7,-3)*spread - recoil*Vector2(9,-3))*tension
+			upper = upper.lerp(Vector2(-36,-78),held)
+			fingers = lerpf(fingers+(0.85*spread-0.65*recoil)*tension,0.08,held)
+			split = held
+			jaw = (spread*5+recoil*8+held*3)*tension
+		"crease","slam":
+			# The last part of the windup covers the distance to the floor,
+			# so the palms have made contact on the exact crease tick.
+			var down := t if pose=="crease" else 1.0
+			var up := t if pose=="slam" else 0.0
+			var crouch := settle(down*1.4)
+			var brace := smoothstep(0.5,0.84,down)
+			var strike := smoothstep(0.87,1.0,down)
+			var release := smoothstep(0.13,0.96,up)
+			var squat := 1.0-release
+			shift += Vector2(-7*crouch-3*strike,22*crouch+10*strike)*squat
+			head += Vector2(-14*crouch-2*strike,24*crouch+25*strike)*squat
+			tilt -= 15*(crouch+strike)*squat
+			dip -= (17*crouch+8*strike)*squat
+			wing -= (30*crouch+17*strike)*squat
+			fan = pulse(up,0.11,0.51)
+			var low := Vector2(-25,-30)+Vector2(-8,-12)*brace
+			var high := Vector2(-24,-40)+Vector2(-8,-12)*brace
+			lower = lower.lerp(low.lerp(Vector2(-26,-7),strike),crouch*squat)
+			upper = upper.lerp(high.lerp(Vector2(-25,-16),strike),crouch*squat)
+			fingers = lerpf(fingers,0.4*(1.0-brace)+0.1*strike,crouch*squat)
+			wrist = crouch*squat
+			reach = strike
 		"defeat":
-			var reach := settle(t / 0.34)
 			var turn := settle((t-0.3) / 0.25)
 			var release := settle((t-0.55) / 0.45)
+			reach = settle(t / 0.34)
 			latch = turn
 			open = 1.0 - reach + release
-			dip = -23 * reach + release * 11
-			shift += Vector2(-2,5) * reach + Vector2(-7,18) * release
-			head += Vector2(8,3) * reach + Vector2(18,29) * release
-			tilt -= 12 * turn + 11 * release
-			wing -= 18 * (1.0 - reach) - 34 * release
-			upper = Vector2(24,-49).lerp(Vector2(0,-57),reach) + Vector2(1,1) * turn + Vector2(16,22) * release
-			lower = Vector2(-24,-47).lerp(Vector2(-15,-62),reach) + Vector2(-4,5) * turn + Vector2(-11,21) * release
-			fingers = 0.65 - reach * 0.6 + release * 0.35
-	return {"shift": shift, "head": head, "tilt": tilt, "dip": dip, "wing": wing,
-		"lower": lower, "upper": upper, "fingers": fingers, "open": open, "latch": latch,
-		"spread": spread, "split": split, "jaw": jaw}
+			aperture = open
+			dip = 5-28*reach+release*11
+			shift += Vector2(4,-2).lerp(Vector2(-2,5),reach) + Vector2(-7,18)*release
+			head += Vector2(10,-2).lerp(Vector2(8,3),reach) + Vector2(18,29)*release
+			tilt += 13*(1.0-reach)-12*turn-11*release
+			wing -= 20*(1.0-reach)-34*release
+			upper = Vector2(24,-49+air).lerp(Vector2(0,-57),reach) + Vector2(1,1)*turn + Vector2(16,22)*release
+			lower = Vector2(-24,-47+air*2).lerp(Vector2(-15,-62),reach) + Vector2(-4,5)*turn + Vector2(-11,21)*release
+			fingers = 0.72 - reach * 0.67 + release * 0.35
+	# The hands and shoulder hinges clear the armor before the vulnerable
+	# window. The bright center still switches on and off at the rule boundary.
+	if pose in ["slam","open","hurt","close"]:
+		var clear := 1.0
+		var flinch := pulse(t,0.19,1.0) if pose=="hurt" else 0.0
+		if pose=="slam":
+			clear = smoothstep(0.57,1.0,t)
+			aperture = smoothstep(0.81,1.0,t)
+		elif pose=="close":
+			clear = 1.0-smoothstep(0.08,0.76,t)
+			aperture = 1.0-smoothstep(0.0,0.19,t)
+		else:
+			open = 1.0
+			aperture = 1.0
+		dip += (5+8*flinch)*clear
+		shift += Vector2(4+flinch*4,-2+flinch*2)*clear
+		head += Vector2(10+flinch*9,-2)*clear
+		tilt += (13+flinch*8)*clear
+		wing -= (20-flinch*9)*clear
+		upper = upper.lerp(Vector2(24+flinch*4,-49+air),clear)
+		lower = lower.lerp(Vector2(-24,-47+air*2),clear)
+		fingers = lerpf(fingers,0.72,clear)
+	return {"shift":shift,"head":head,"tilt":tilt,"dip":dip,"wing":wing,"fan":fan,
+		"lower":lower,"upper":upper,"fingers":fingers,"open":open,"aperture":aperture,
+		"latch":latch,"reach":reach,"wrist":wrist,"split":split,"jaw":jaw}
 
 
 func draw(c: CanvasItem, foot: Vector2, size: float, time: float, pose: String, progress: float) -> void:
@@ -131,14 +150,14 @@ func draw(c: CanvasItem, foot: Vector2, size: float, time: float, pose: String, 
 	var open: float = j.open
 	var released: bool = pose == "defeat"
 	_mantle(body)
-	_wing(mount, j.wing)
+	_wing(mount,j.wing,j.fan)
 	_legs(body)
 	_heron(mount,j.head,j.tilt,j.jaw,j.latch)
 	if not released:
 		_arm(body + Vector2(-12,-79),j.lower,false,j,pose)
 	_coat(body)
 	_director(body + Vector2(-7,-88),j.dip,pose,time)
-	_plate(plate,open,j.latch,released)
+	_plate(plate,j.aperture,j.latch,open>=1.0 and not released)
 	if released:
 		# The far hand braces the shell while the near hand removes the catch.
 		_arm(body + Vector2(-12,-79),j.lower,false,j,pose)
@@ -165,11 +184,11 @@ func _mantle(body: Vector2) -> void:
 	ink([26,51,34,68,42,74],MADDER,1.3)
 
 
-func _wing(mount: Vector2, angle: float) -> void:
+func _wing(mount: Vector2, angle: float, fan: float) -> void:
 	# Nested, independently pinned printing blades.
 	for i in range(7):
 		var pivot := mount + Vector2(2,-7).rotated(deg_to_rad(angle))
-		var blade_angle := angle + 3 - i * 7
+		var blade_angle := angle + 3 - i * (7+0.8*fan)
 		var tip := Vector2(24,68).rotated(deg_to_rad(blade_angle))
 		# Retract the printing blade into its socket before it reaches the ground.
 		var scale := minf(1.0 - i * 0.063, (-pivot.y - 3.0) / maxf(1.0,tip.y))
@@ -279,9 +298,8 @@ func _director(chin: Vector2, angle: float, pose: String, time: float) -> void:
 	cut([5,-6,8,-2,5,3,3,-2],SCARLET,0.85)
 
 
-func _plate(center: Vector2, opened: float, latch: float, released: bool) -> void:
+func _plate(center: Vector2, opened: float, latch: float, live: bool) -> void:
 	at(center)
-	var live := opened > 0.9 and not released
 	cut([-17,-15,-1,-23,17,-15,20,3,13,17,0,24,-15,15,-19,-2],CLOTH,1.6)
 	dot(0,0,16,STEEL,1)
 	if live:
@@ -315,12 +333,12 @@ func _clasp() -> void:
 
 func _arm(shoulder: Vector2, hand: Vector2, near: bool, j: Dictionary, pose: String) -> void:
 	var elbow := hinge(shoulder,hand,21,1)
-	if hand.x > 0:
-		elbow = shoulder.lerp(hand,0.55) + Vector2(9,2)
+	var outside := smoothstep(-10.0,12.0,hand.x)
+	elbow = elbow.lerp(shoulder.lerp(hand,0.55) + Vector2(9,2),outside)
 	if pose == "defeat" and near:
-		elbow += Vector2(10,-4)
+		elbow += Vector2(10,-4)*j.reach
 	if pose == "defeat" and not near:
-		elbow = shoulder.lerp(hand,0.5) + Vector2(-12,-2)
+		elbow = elbow.lerp(shoulder.lerp(hand,0.5) + Vector2(-12,-2),j.reach)
 	var joint := elbow.lerp(hand,0.78)
 	at()
 	taper(shoulder,elbow,13,10,VELVET if near else CLOTH,1.4)
@@ -330,17 +348,11 @@ func _arm(shoulder: Vector2, hand: Vector2, near: bool, j: Dictionary, pose: Str
 	at(shoulder)
 	cut([-11,0,-5,-8,4,-10,11,-4,16,5,8,3,8,10,1,4,-4,5],ENAMEL if near else STEEL,1.3)
 	_bolt(1,-2,4.8)
-	var tilt := 0.0
-	if pose == "defeat" and not near:
-		tilt = 180
-	elif pose == "defeat" and j.latch > 0:
-		tilt = 48 * j.latch
+	var tilt := lerpf(7.0 if near else -16.0,65.0,outside)
+	if pose=="defeat":
+		tilt = lerpf(tilt,48*j.latch if near else -180.0,j.reach)
 	elif pose in ["crease","slam"]:
-		tilt = -32 if pose == "crease" else 0
-	elif hand.x > 0:
-		tilt = 65.0
-	else:
-		tilt = 7 if near else -16
+		tilt = lerpf(tilt,-32*(1.0-j.reach),j.wrist)
 	var skin := SUN if near else BRASS
 	at(hand,tilt)
 	cut([4,-3,-4,-5,-8,-2,-6,4,2,4],skin,1.2)

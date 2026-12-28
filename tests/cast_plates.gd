@@ -59,7 +59,7 @@ func _generate() -> void:
 			_measure(pixels,id,cells)
 			pages.append({"file":filename,"actor":id,"columns":settings.grid.x,
 				"cell_px":[settings.cell.x,settings.cell.y],"frames":cells})
-		var sheet := Vector2i(1920,1080) if id == "lio" else Vector2i(1920,1680)
+		var sheet := Vector2i(1920,1080) if id == "lio" else Vector2i(2280,2028)
 		await _capture(id + "_contact.png",sheet,_contact.bind(id,frames,sheet))
 	await _capture("inspection.png",Vector2i(1600,960),_inspection)
 	await _capture("onion.png",Vector2i(1520,820),_onion)
