@@ -2,38 +2,357 @@ extends Node2D
 
 const Game = preload("res://rules/game.gd")
 const ACTIONS = ["pause","debug_view","prev","next","left","right","up","down","jump","dash","act","use"]
+const OPTIONS = {
+	"slow":"Game speed", "tells":"Longer tells next duel", "toggle":"Charcoal",
+	"contrast":"High contrast", "large":"Large labels", "quiet":"Reduced motion",
+	"steady":"No flashes", "captions":"Sound captions", "effects":"Effects",
+	"ambience":"Marsh ambience", "full":"Fullscreen"
+}
+var prefs = {"slow":false,"tells":false,"toggle":false,"contrast":false,"large":false,"quiet":false,
+	"steady":false,"captions":true,"effects":80,"ambience":50,"full":false,"map":{}}
+var archive = preload("res://archive.gd").new()
+var keys = preload("res://bindings.gd").new()
 var game = Game.new()
-var paused := false
-var timeline := false
-var stepping := false
-var s: Dictionary:
+var s:Dictionary:
 	get: return game.s
+var book = "game"
+var menu = ""
+var backstack = []
+var cursor = 0
+var mark = ""
+var ask = ""
+var message = ""
+var saved = {}
+var drill = {}
+var slow_clock = 0
+var waiting = {}
+var autofire = false
+var timeline = false
+var stepping = false
+var elapsed = 0
+var leaf_tick = 0
+var fold = 0
+var last_serial = 0
+var ui
+var audio
+var clicks = []
+var mouse_action = ""
+var ignore_input = 0
+var preview = -1
+var sandbox = false
+
+func _ready():
+	get_tree().auto_accept_quit = false
+	sandbox = "--test" in OS.get_cmdline_user_args()
+	if sandbox:
+		archive.base = "user://fixture-"
+	else:
+		prefs.merge(archive.read_slot("options"),true)
+		saved = archive.read_slot("journey")
+		drill = archive.read_slot("practice")
+	keys.apply(prefs.map)
+	if ResourceLoader.exists("res://sound/foley.gd"):
+		audio = load("res://sound/foley.gd").new()
+		add_child(audio)
+	apply_options()
+	cover()
+	ui = preload("res://ui/atlas.gd").new()
+	ui.h = self
+	add_child(ui)
+
+func cover():
+	book = "cover"
+	menu = "cover"
+	cursor = 0
+	backstack.clear()
+	mark = ""
+	ask = ""
+	preview = -1
+	autofire = false
+	waiting.clear()
+	game.reset()
+
+func _notification(what):
+	if what == NOTIFICATION_WM_CLOSE_REQUEST:
+		if book == "cover" or persist():
+			get_tree().quit()
+		else:
+			open_menu("pause")
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and is_node_ready() and not sandbox and menu=="":
+		open_menu("pause")
+
+func persist() -> bool:
+	if not is_inside_tree() or book == "cover":
+		return true
+	var slot = {"state":s.duplicate(true),"book":book,"advance":stepping,"leaf":leaf_tick,
+		"auto":autofire,"slow":slow_clock,"fold":fold,"waiting":waiting.duplicate()}
+	if not archive.write_slot("practice" if s.practice else "journey",slot):
+		message = "Save failed. Check available space."
+		return false
+	if s.practice:
+		drill = slot
+	else:
+		saved = slot
+	message = ""
+	return true
+
+func resume(slot):
+	game.s = slot.state.duplicate(true)
+	book = slot.book
+	stepping = slot.advance
+	leaf_tick = slot.leaf
+	autofire = slot.auto
+	slow_clock = slot.slow
+	fold = slot.fold
+	waiting = slot.waiting.duplicate()
+	last_serial = s.serial
+	menu = ""
+	backstack.clear()
+
+func cue(kind,id=""):
+	if audio:
+		audio.cue(kind,id)
+
+func apply_options():
+	if audio:
+		audio.levels(prefs.effects*0.01,prefs.ambience*0.01)
+	if DisplayServer.get_name()!="headless":
+		var mode = DisplayServer.WINDOW_MODE_FULLSCREEN if prefs.full else DisplayServer.WINDOW_MODE_WINDOWED
+		if DisplayServer.window_get_mode()!=mode:
+			DisplayServer.window_set_mode(mode)
+
+func rows() -> Array:
+	match menu:
+		"cover":
+			return ["Continue","New journey","Practice","Settings","Quit"] if saved else ["Begin journey","Practice","Settings","Quit"]
+		"new": return ["Fresh journal","No memory challenge","Back"]
+		"confirm": return ["Keep my journey","Replace journal"]
+		"practice":
+			var choices = ["First volley","Delayed pin","Back"]
+			if drill and drill.state.phase=="duel":
+				choices.push_front("Resume practice")
+			return choices
+		"pause":
+			var tasks = ["Resume","Field guide","Settings"]
+			if s.phase=="duel":
+				tasks.append("Restart practice" if s.practice else "Retry at camp")
+			if not s.practice:
+				if s.phase in ["route","camp","duel","lost","won","torn"]:
+					tasks.append("Replan route")
+				tasks.append("New journey")
+			tasks.append_array(["Save and return","Save and quit"])
+			return tasks
+		"settings": return ["Controls"]+OPTIONS.keys()+["Back"]
+		"controls": return keys.NAMES.keys()+["Restore defaults","Back"]
+		"guide": return ["Back"]
+	return []
+
+func open_menu(name):
+	backstack.append([menu,cursor])
+	menu = name
+	cursor = 0
+	cue("turn")
+
+func close_menu():
+	if menu=="settings" or menu=="controls":
+		if not archive.write_slot("options",prefs):
+			message = "Could not save preferences."
+	if backstack.is_empty():
+		menu = ""
+	else:
+		var parent = backstack.pop_back()
+		menu = parent[0]
+		cursor = parent[1]
+	cue("cancel")
+
+func adjust(name, direction):
+	if name in ["effects","ambience"]:
+		prefs[name] = posmod(prefs[name]+10*direction,110)
+	else:
+		prefs[name] = not prefs[name]
+	if name=="toggle":
+		autofire = false
+	apply_options()
+
+func start_journey(challenge):
+	game.reset(challenge)
+	book = "intro"
+	menu = ""
+	backstack.clear()
+	leaf_tick = 0
+	fold = 0
+	stepping = false
+	autofire = false
+	preview = -1
+	last_serial = 0
+	slow_clock = 0
+	waiting.clear()
+	persist()
+
+func choose_menu(task):
+	cue("confirm")
+	if menu=="controls" and task in keys.NAMES:
+		mark = task
+		return
+	if task in OPTIONS:
+		adjust(task,1)
+		return
+	match task:
+		"Begin journey": start_journey(false)
+		"Continue": resume(saved)
+		"New journey": open_menu("new")
+		"Fresh journal","No memory challenge":
+			ask = task
+			if saved or book != "cover":
+				open_menu("confirm")
+				cursor = 0
+			else:
+				start_journey(task=="No memory challenge")
+		"Replace journal": start_journey(ask=="No memory challenge")
+		"Keep my journey","Back","Resume": close_menu()
+		"Practice": open_menu("practice")
+		"Resume practice": resume(drill)
+		"First volley","Delayed pin","Restart practice":
+			var phase = s.practice if task=="Restart practice" else (1 if task=="First volley" else 2)
+			game.reset()
+			s.longer = prefs.tells
+			game.practice(phase)
+			book = "game"
+			menu = ""
+			backstack.clear()
+			reset_input()
+		"Settings": open_menu("settings")
+		"Controls": open_menu("controls")
+		"Restore defaults":
+			prefs.map = {}
+			keys.apply({})
+		"Field guide": open_menu("guide")
+		"Retry at camp","Replan route":
+			if task=="Retry at camp":
+				game.retry()
+			else:
+				game.plan()
+			close_menu()
+			reset_input()
+			persist()
+		"Save and return":
+			if persist():
+				cover()
+		"Save and quit","Quit":
+			if persist():
+				get_tree().quit()
+
+func reset_input():
+	waiting.clear()
+	autofire = false
+	last_serial = s.serial
+	preview = -1
+	leaf_tick = 0
+
+func _input(event):
+	if event is InputEventKey or event is InputEventJoypadButton:
+		keys.pad = event is InputEventJoypadButton
+		if mark!="" and event.is_pressed() and not event.is_echo():
+			if keys.bind(prefs.map,mark,event):
+				mark = ""
+				ignore_input = 2
+				cue("confirm")
+			return
+	if event is InputEventJoypadMotion and abs(event.axis_value)>.5:
+		keys.pad = true
+	if event is InputEventMouseMotion or event is InputEventMouseButton:
+		var hit = ""
+		for item in clicks:
+			if item[0].has_point(get_local_mouse_position()):
+				hit = item[1]
+		if hit is int and hit<rows().size() and mark=="":
+			cursor = hit
+		if event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_LEFT:
+			mouse_action = "use" if hit is int else hit
+			keys.pad = false
 
 func _physics_process(_delta):
 	var edge = {}
 	for action in ACTIONS:
 		if Input.is_action_just_pressed(action):
 			edge[action] = true
-	process_keys(edge)
-	queue_redraw()
+	if mouse_action!="":
+		if mouse_action.begins_with("select"):
+			s.selected = int(mouse_action.right(1))
+			preview = -1
+			leaf_tick = 0
+			cue("turn")
+		elif mouse_action.begins_with("place") and s.phase=="plan":
+			game.place(s.selected,int(mouse_action.right(1)))
+			cue("turn")
+		else:
+			edge[mouse_action] = true
+		mouse_action = ""
+	if ignore_input>0:
+		ignore_input -= 1
+	elif not mark:
+		process_keys(edge)
+	if ui:
+		ui.refresh()
 
-func process_keys(edge: Dictionary):
+func process_keys(edge:Dictionary):
 	if edge.has("debug_view"):
 		timeline = not timeline
 	if edge.has("pause"):
-		paused = not paused
+		if menu=="":
+			open_menu("pause")
+		elif menu!="cover":
+			close_menu()
 		return
-	if paused:
+	var dx = int(edge.has("right")) - int(edge.has("left"))
+	var dy = int(edge.has("down")) - int(edge.has("up"))
+	var cycle = int(edge.has("next")) - int(edge.has("prev"))
+	if menu!="":
+		if book=="cover":
+			elapsed += 1
+		var items = rows()
+		if dy or cycle:
+			cursor = posmod(cursor+dy+cycle,items.size())
+			cue("turn")
+		if dx and menu=="settings" and items[cursor] in OPTIONS:
+			adjust(items[cursor],dx)
+			cue("turn")
+		if edge.has("use") or edge.has("jump"):
+			choose_menu(items[cursor])
+		elif edge.has("dash") and menu!="cover":
+			close_menu()
 		return
-	var dx := int(edge.has("right")) - int(edge.has("left"))
-	var dy := int(edge.has("down")) - int(edge.has("up"))
-	var cycle := int(edge.has("next")) - int(edge.has("prev"))
-	if s.phase in ["camp","plan"]:
+	if prefs.slow and s.phase in ["route","duel"]:
+		slow_clock = (slow_clock+1)%4
+		if slow_clock==0:
+			waiting.merge(edge,true)
+			return
+	if waiting:
+		edge.merge(waiting)
+		waiting.clear()
+	elapsed += 1
+	leaf_tick += 1
+	if fold>0:
+		fold -= 1
+	if book=="intro":
+		if edge.has("use"):
+			book = "game"
+			fold = 23
+			leaf_tick = 0
+			cue("borrow","sedge")
+			persist()
+		return
+	var was = s.phase
+	if s.phase in ["camp","plan"] and (cycle or dy):
 		s.selected = posmod(s.selected + cycle + dy, 3)
+		preview = -1
+		leaf_tick = 0
+		cue("turn")
 	match s.phase:
 		"plan":
 			if dx:
-				game.place(s.selected, posmod(s.stops[s.selected] + dx, 6))
+				game.place(s.selected, posmod(s.stops[s.selected]+dx,6))
+				cue("turn")
 			if edge.has("use") or edge.has("act") or edge.has("jump"):
 				stepping = edge.has("jump")
 				game.start_route()
@@ -55,48 +374,47 @@ func process_keys(edge: Dictionary):
 		"camp":
 			if dx:
 				var choices = ["base","guard","explore"]
-				var at = choices.find(s.choice[s.ids[s.selected]])
-				for i in range(1,4):
-					if game.choose(s.selected,choices[posmod(at+i*dx,3)]):
-						break
+				var at = choices.find(s.choice[s.ids[s.selected]]) if preview<0 else preview
+				preview = posmod(at+dx,3)
+				game.choose(s.selected,choices[preview])
+				cue("turn")
+			if edge.has("act"):
+				leaf_tick = 0
+				preview = -1
 			if edge.has("use"):
+				s.longer = prefs.tells
 				game.start_duel()
 		"duel":
+			if prefs.toggle and edge.has("act"):
+				autofire = not autofire
 			for action in ["left","right","act"]:
-				edge[action] = Input.is_action_pressed(action) or edge.has(action)
+				edge[action] = Input.is_action_pressed(action) or edge.get(action,false)
+			if prefs.toggle:
+				edge.act = autofire
 			game.tick(edge)
+			var timing = game.score()
+			if timing.beat==timing.start:
+				cue("open")
+			elif timing.beat in [0,timing.crouch,timing.pins[2]-42]:
+				cue("warn")
 		"won","lost":
 			if edge.has("use"):
-				game.retry()
+				if s.practice:
+					choose_menu("Restart practice")
+				else:
+					game.retry()
 			elif edge.has("act"):
-				game.plan()
-
-func _draw():
-	var f = preload("res://assets/fonts/AlegreyaSans-Medium.ttf")
-	var text = "%s    Stitch %d    Ink %d     Lio %d     Orra %d" % [s.phase,s.stitches,s.ink,s.hearts,s.hp]
-	draw_string(f,Vector2(40,50),text,0,-1,23)
-	for i in 3:
-		var id = s.ids[i]
-		text = "%s   @%d   G%d   E%d   %s" % [id,s.stops[i],s.mem[id].guard,s.mem[id].explore,s.choice[id]]
-		draw_string(f,Vector2(40,90+28*i),text,0,-1,22,Color.GOLD if s.selected == i else Color.WHITE)
-	if s.phase == "duel":
-		draw_rect(Rect2(48,620,1184,20),Color.TAN)
-		for x in [240,840]:
-			draw_rect(Rect2(x,528,200,12),Color.TAN)
-		draw_rect(Rect2(2*s.x-16,2*s.y-64,32,64),Color.MEDIUM_SPRING_GREEN)
-		draw_rect(Rect2(1068,432,64,188),Color.ORANGE if game.score().open else Color.SLATE_GRAY)
-		for p in s.shots:
-			draw_circle(2*Vector2(p.x,p.y),8,Color.WHITE if p.kind=="mark" else Color.TOMATO)
-		text = "J throw    E call    Q/R cycle    Space jump    Shift dash    pinned %d" % s.pinned
-	else:
-		text = "Q/R choose   Arrows move / learn   E go   J resolve / replan   Space step   " +str(game.preview())
-	draw_string(f,Vector2(40,680),text,0,-1,22)
-	if paused:
-		draw_string(f,Vector2(500,300),"Paused",0,-1,72)
-	if timeline:
-		draw_rect(Rect2(840,10,418,256),Color("061f32ed"))
-		draw_string(f,Vector2(860,42),"Tick %d   ·   Beat %d" % [s.t,game.score().beat],0,-1,22)
-		var line = 0
-		for item in s.events.slice(-8):
-			draw_string(f,Vector2(860,70+23*line),"%d   %s   %s" % [item.tick,item.kind,item.id],0,-1,18)
-			line += 1
+				if s.practice:
+					cover()
+				else:
+					game.plan()
+	if s.serial!=last_serial and audio:
+		for event in s.events.slice(-5):
+			if event.serial>last_serial:
+				cue(event.kind,event.id)
+		last_serial = s.serial
+	if s.phase != was:
+		reset_input()
+		cue("confirm")
+		if s.phase != "duel":
+			persist()
