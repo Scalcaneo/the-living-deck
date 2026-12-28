@@ -3,6 +3,7 @@ extends SceneTree
 var host
 var output:String
 var fixture_prefix:String
+var cues := {}
 
 func _init():
 	var args = OS.get_cmdline_user_args()
@@ -15,10 +16,11 @@ func _init():
 func _finalize():
 	if fixture_prefix.is_empty():
 		return
-	for suffix in ["",".bak",".tmp",".bak.tmp"]:
-		var path = fixture_prefix+"journey"+suffix
-		if FileAccess.file_exists(path) and DirAccess.remove_absolute(path)!=OK:
-			push_error("Could not remove "+path)
+	for slot in ["journey","practice","options"]:
+		for suffix in ["",".bak",".tmp",".bak.tmp"]:
+			var path = fixture_prefix+slot+suffix
+			if FileAccess.file_exists(path) and DirAccess.remove_absolute(path)!=OK:
+				push_error("Could not remove "+path)
 
 func restore_mid_pin() -> bool:
 	var snapshot = host.s.duplicate(true)
@@ -32,9 +34,15 @@ func restore_mid_pin() -> bool:
 	host.resume(slot)
 	return host.s==snapshot
 
-func photograph(name):
+func photograph(name,expected=""):
 	host.ui.refresh()
 	await RenderingServer.frame_post_draw
+	if "--record" in OS.get_cmdline_user_args() and expected:
+		if not host.music or host.music.current!=expected or not host.music.channels[expected].playing:
+			push_error("Expected music "+expected+" at "+name)
+			quit(1)
+			return
+		cues[expected]=true
 	var frame = root.get_texture().get_image()
 	if frame.is_empty() or frame.save_png(output.path_join(name+".png"))!=OK:
 		push_error("Capture failed for "+name)
@@ -50,17 +58,24 @@ func run(folder):
 	host.archive.base = fixture_prefix
 	host.set_physics_process(false)
 	host.set_process_input(false)
-	await photograph("cover")
+	await photograph("cover","cover")
+	host.choose_menu("Settings")
+	host.cursor=host.rows().find("music")
+	await photograph("settings","cover")
+	host.choose_menu("Back")
 	host.process_keys({"use":true})
 	for t in 170: host.process_keys({})
-	await photograph("intro")
+	await photograph("intro","intro")
 	host.process_keys({"use":true})
 	for t in 27: host.process_keys({})
 	host.process_keys({"next":true})
-	await photograph("plan")
+	await photograph("plan","plan")
+	host.process_keys({"use":true})
+	for t in 180: host.process_keys({})
+	await photograph("route","route")
 	host.process_keys({"act":true})
 	for t in 72: host.process_keys({})
-	await photograph("camp")
+	await photograph("camp","camp")
 	host.process_keys({"use":true})
 	for t in int(demo.result.ticks):
 		if t==750 and not restore_mid_pin():
@@ -73,7 +88,7 @@ func run(folder):
 				input[interval[0]]=true
 		host.process_keys(input)
 		if t in [146,333,512,610,650,1215]:
-			await photograph("duel-"+str(t))
+			await photograph("duel-"+str(t),"delayed" if t>=540 else "duel")
 		if t==1215:
 			host.timeline=true
 			await photograph("collision")
@@ -86,11 +101,29 @@ func run(folder):
 			host.prefs.quiet=false
 			host.prefs.contrast=false
 	for t in 152: host.process_keys({})
-	await photograph("unfastened")
+	await photograph("unfastened","won")
 	var s = host.s
 	if s.phase!="won" or s.hearts!=4 or not s.borrowed or s.hits!=15 or s.pinned!=-1:
 		push_error("Desktop replay diverged")
 		quit(1)
-	else:
-		print("PASS • desktop replay, mid-pin save and resume, 15 marks, 4 hearts, borrowed and returned")
-		host.shutdown()
+		return
+	host.cover()
+	host.choose_menu("Practice")
+	host.choose_menu("First volley")
+	await photograph("practice","practice")
+	for t in 3600:
+		host.process_keys({})
+		if host.s.phase=="lost": break
+	await photograph("defeat","lost")
+	host.start_journey(false)
+	for action in ["use","right","next","right","act"]:
+		host.process_keys({action:true})
+	await photograph("torn","torn")
+	if "--record" in OS.get_cmdline_user_args():
+		if cues.size()!=11:
+			push_error("Missing music cue")
+			quit(1)
+			return
+		print("PASS • eleven scene cues playing in the desktop mixer")
+	print("PASS • desktop replay, mid-pin save and resume, 15 marks, 4 hearts, borrowed and returned")
+	host.shutdown()
