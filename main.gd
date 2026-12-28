@@ -51,7 +51,7 @@ func _ready():
 		saved = archive.read_slot("journey")
 		drill = archive.read_slot("practice")
 	keys.apply(prefs.map)
-	if not sandbox and DisplayServer.get_name() != "headless":
+	if (not sandbox or "--record" in OS.get_cmdline_user_args()) and DisplayServer.get_name() != "headless":
 		audio = preload("res://sound/foley.gd").new()
 		add_child(audio)
 	apply_options()
