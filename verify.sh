@@ -25,7 +25,7 @@ for rate in 30 60 120; do
     if grep -q 'ERROR:' ".work/clock-$rate.log"; then exit 1; fi
 done
 if [[ ${1:-} == --art ]]; then
-    for test_case in fauna cast_plates cast_reference; do
+    for test_case in fauna miniatures cast_plates cast_reference; do
         fixture "$test_case" --audio-driver Dummy
     done
 fi

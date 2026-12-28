@@ -1,5 +1,9 @@
 extends "res://ui/pen.gd"
 
+const Sheet = preload("res://art/miniature.gd")
+const PORTRAITS = [preload("res://assets/portraits/sedge.webp"),
+	preload("res://assets/portraits/purl.webp"),preload("res://assets/portraits/knell.webp")]
+var frame := -1
 var index = 0
 var pose = "idle"
 var focused = false
@@ -8,6 +12,14 @@ func _ready():
 	texture_filter = TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 
 func show_at(i,x,y,width,degrees,state="idle",chosen=false):
+	var miniature = h.book!="cover"
+	var next = -1
+	if miniature:
+		var period = 2*(Sheet.FRAMES-1)
+		var cursor = int(clock*24+i*13)%period
+		next = mini(cursor,period-cursor)
+	var redraw = not miniature or frame!=next or pose!=state or index!=i or chosen!=focused
+	frame = next
 	index = i
 	position = Vector2(x,y)
 	rotation_degrees = degrees
@@ -15,7 +27,7 @@ func show_at(i,x,y,width,degrees,state="idle",chosen=false):
 	pose = state
 	focused = chosen
 	show()
-	queue_redraw()
+	if redraw: queue_redraw()
 
 func _draw():
 	var id = s.ids[index]
@@ -52,5 +64,11 @@ func _draw():
 	draw_set_transform(Vector2(0,65),0,Vector2(1,.12))
 	draw_circle(Vector2.ZERO,72,Color("1127336c"),true,-1,true)
 	draw_set_transform_matrix(Transform2D.IDENTITY)
-	beasts.draw(self,id,Vector2(0,floor_y),size,clock,pose,-1 if index==2 else 1)
+	var foot = Vector2(0,floor_y)
+	if frame<0:
+		beasts.draw(self,id,foot,size,clock,pose,-1 if index==2 else 1)
+	else:
+		var ratio = size/float(Sheet.SIZE)
+		var tile = Rect2(foot-Sheet.FOOT*ratio,Vector2.ONE*Sheet.CELL*ratio)
+		draw_texture_rect_region(PORTRAITS[index],tile,Sheet.region(pose,frame))
 	center(0,124,id.capitalize(),41,IVORY,serif,131)
