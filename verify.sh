@@ -19,6 +19,10 @@ for test_case in rules rules_replay cycle archive inputs session cast walkthroug
     fixture "$test_case" --headless --fixed-fps 60
 done
 fixture sound --headless
+for rate in 30 60 120; do
+    timeout 30 "$engine" --headless --fixed-fps "$rate" --script tests/clocks.gd -- --test "$rate" 2>&1 | tee ".work/clock-$rate.log"
+    if grep -q 'ERROR:' ".work/clock-$rate.log"; then exit 1; fi
+done
 if [[ ${1:-} == --art ]]; then
     for test_case in fauna cast_plates cast_reference; do
         fixture "$test_case" --audio-driver Dummy
