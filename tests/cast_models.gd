@@ -180,7 +180,7 @@ func _orra_view(rear: bool, turn: float) -> void:
 	press._coat(ZERO)
 	for side in [-1,1]:
 		press.begin(canvas,root.origin,zoom,side)
-		press._wing(Vector2(15 + turn * 5,-81),-9.0 - turn*side*30)
+		press._wing(Vector2(15 + turn * 5,-81),-9.0 - turn*side*30,0.0)
 	press.begin(canvas,root.origin,zoom,1)
 	press._plate(Vector2(-turn*9,-62),0,0,false)
 	for side in [-1,1]:
