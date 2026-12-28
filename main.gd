@@ -40,6 +40,7 @@ var mouse_action = ""
 var ignore_input = 0
 var preview = -1
 var sandbox = false
+var exiting = false
 
 func _ready():
 	get_tree().auto_accept_quit = false
@@ -426,12 +427,20 @@ func process_keys(edge:Dictionary):
 			persist()
 
 func shutdown():
+	if exiting:
+		return
+	exiting = true
 	set_physics_process(false)
+	set_process_input(false)
 	if audio:
 		for player in audio.get_children():
 			player.stop()
 			player.stream = null
 		audio.queue_free()
 		audio = null
-		await get_tree().create_timer(0.12).timeout
+		# Retire queued players before timing the audio server's final mix.
+		# A long final render can otherwise consume the timer in this frame.
+		await get_tree().process_frame
+		await get_tree().process_frame
+		await get_tree().create_timer(0.18,true,false,true).timeout
 	get_tree().quit()
