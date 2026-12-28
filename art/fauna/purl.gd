@@ -17,11 +17,14 @@ func paint() -> void:
 	var meet := pose == "reunion"
 	var wrap := pose == "guard"
 	var twist := pose == "explore"
-	var lift := float(LIFT[beat]) if meet else 4.0 * sin(3.2*t)
-	var spread := float(WING[beat]) if meet else 0.073 * sin(6.4*t+0.9)
-	var count := float(COUNT[beat]) if meet else 3.0 * sin(5.5*t)
-	var tilt := float(TILT[beat]) if meet else 0.046 * sin(3.2*t+0.72)
-	var stitch := float(THREAD[beat]) if meet else 0.0
+	var lift := channel(LIFT) if meet else 4.0 * sin(3.2*t)
+	# The final hold keeps the silk taut while the body floats over the cuff.
+	if meet:
+		lift += smoothstep(11.0,15.0,beat) * 1.7 * sin(3.2*t)
+	var spread := channel(WING) if meet else 0.073 * sin(6.4*t+0.9)
+	var count := channel(COUNT) if meet else 3.0 * sin(5.5*t)
+	var tilt := channel(TILT) if meet else 0.046 * sin(3.2*t+0.72)
+	var stitch := channel(THREAD) if meet else 0.0
 	var local := Vector2(0.0, -87-lift)
 	var palm := base * Vector2(32,-20)
 	if twist:
@@ -32,8 +35,10 @@ func paint() -> void:
 		spread -= 0.28
 	base *= Transform2D(-tilt*0.36, local)
 	# Hind wings lag behind the front pair.
+	var rear := spread + (channel(WING,0.4) - channel(WING) if meet else
+		0.073 * (sin(6.4*t+0.42) - sin(6.4*t+0.9)))
 	for side: int in [-1,1]:
-		part(Vector2.ZERO,side*(spread*0.4-0.05),Vector2.ZERO,Vector2(side*(0.76 if wrap else 1.0),1))
+		part(Vector2.ZERO,side*(rear*0.4-0.05),Vector2.ZERO,Vector2(side*(0.76 if wrap else 1.0),1))
 		_hind()
 	for side: int in [-1,1]:
 		part(Vector2.ZERO,side*spread - tilt*0.5,Vector2.ZERO,Vector2(side*(0.82 if wrap else 1.0),1))
@@ -59,7 +64,11 @@ func paint() -> void:
 		# Keep the last loop in hand coordinates so the moth can hover.
 		palm = base.affine_inverse() * palm
 		var end := claw.lerp(palm,stitch)
-		l([claw.x,claw.y,[57,12,57,end.y+8,end.x,end.y],[end.x-15,end.y-8,end.x-7,end.y-19,end.x+9,end.y-13]],GILT,2.4)
+		var spool := smoothstep(0.0,0.35,stitch)
+		var tail := Vector2(-13,23+count).lerp(end,spool)
+		l([claw.x,claw.y,[40+17*spool,47-35*spool,5+52*spool,lerpf(50,end.y+8,spool),tail.x,tail.y]],PALE.lerp(GILT,spool),1.8+spool*0.6)
+		if spool>0.01:
+			l([end.x,end.y,[end.x-15*spool,end.y-8*spool,end.x-7*spool,end.y-19*spool,end.x+9*spool,end.y-13*spool]],GILT,2.4)
 	elif twist or pose == "act":
 		l([claw.x,claw.y,[40,45,99,3,78,-19],[53,-46,30,-7,97,17]],GILT,2.8)
 	else:
@@ -134,8 +143,8 @@ func _head(count: float, meet: bool) -> void:
 	for side: int in [-1,1]:
 		var x := 2+10*side
 		var h := blink(0.5)
-		if meet and count >= 6:
-			h = 0.28
+		if meet:
+			h = lerpf(h,0.28,smoothstep(4.1,6.0,count))
 		o(x,-3,6,7.6*h,GILT,1.7)
 		o(x+1,-3,4.4,6.8*h,INK)
 		if h>0.5:

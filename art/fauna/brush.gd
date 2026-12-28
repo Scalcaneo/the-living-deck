@@ -2,6 +2,7 @@ extends RefCounted
 ## Small pen for the atlas plates. Each creature is drawn in a 200 unit box.
 ## A nested array is a cubic Bézier segment, a pair of numbers a line.
 
+const Curves := preload("res://art/cast/curves.gd")
 const INK := Color("#122839")
 const GILT := Color("#f7bf59")
 const PALE := Color("#fff2cc")
@@ -15,20 +16,23 @@ const TIDE := Color("#5eb8ad")
 var canvas: CanvasItem
 var base: Transform2D
 var pose: String
-var beat: int
+var beat: float
 var t: float
 var small: bool
 var black: bool
 
-func start(c: CanvasItem, foot: Vector2, size: float, time: float, action: String, face: int, key: int) -> void:
+func start(c: CanvasItem, foot: Vector2, size: float, time: float, action: String, face: int, key: float) -> void:
 	canvas = c
 	base = Transform2D(0, Vector2(face, 1) * (size / 200.0), 0, foot)
 	t = time
 	pose = action
-	beat = clampi(key, 1, 16) - 1
+	beat = clampf(key - 1.0, 0.0, 15.0)
 	small = size < 54.0
 	black = action == "silhouette"
 	part()
+
+func channel(track: Array, lag := 0.0) -> float:
+	return Curves.sample(track,beat - lag)
 
 func part(origin := Vector2.ZERO, angle := 0.0, pivot := Vector2.ZERO, stretch := Vector2.ONE) -> void:
 	var m := Transform2D(angle, stretch, 0, origin + pivot)

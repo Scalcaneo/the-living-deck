@@ -39,6 +39,7 @@ func _run() -> void:
 	await _capture("silhouettes", Vector2i(640,360), _silhouettes)
 	for id in IDS:
 		await _capture(id,Vector2i(1280,720),_meeting.bind(id))
+		await _subframes(id)
 	print("Fauna atlas: ", frames.size(), " poses rendered. ", "FAIL" if failed else "OK")
 	quit(1 if failed else 0)
 
@@ -52,14 +53,54 @@ func _capture(label: String, size: Vector2i, callback: Callable) -> Image:
 	_check(plate.save_png(DIR+label+".png") == OK,"cannot write "+label)
 	return plate
 
+func _subframes(id: String) -> void:
+	# Compare every rendered tick of approach, contact and release. Use the
+	# six-tick camp rhythm rather than the five-tick thumbnail sheet.
+	var poses := []
+	for tick in 91:
+		poses.append({"id":id, "clip":"reunion", "beat":1.0+tick/6.0})
+	port.size = Vector2i(ATLAS_COLS,12)*CELL
+	board.draw.connect(_plates.bind(poses,6.0),CONNECT_ONE_SHOT)
+	board.queue_redraw()
+	port.render_target_update_mode = SubViewport.UPDATE_ONCE
+	await RenderingServer.frame_post_draw
+	var image := port.get_texture().get_image()
+	var previous: Image
+	var peak := 0.0
+	for tick in poses.size():
+		var cell := image.get_region(Rect2i(_origin(tick),Vector2i.ONE*CELL))
+		var safe := Rect2i(4,4,CELL-8,CELL-8)
+		_check(safe.encloses(cell.get_used_rect()),"%s tick %d clips the margin"%[id,tick])
+		if tick>=66:
+			var palm := Vector2i(FOOT - Vector2(PALM_OFFSET[id])*SIZE)
+			var touching := cell.get_region(Rect2i(palm-Vector2i(4,4),Vector2i(9,9)))
+			_check(touching.get_used_rect().has_area(),"%s misses palm at tick %d"%[id,tick])
+		if tick:
+			var difference := _delta(cell,previous)
+			peak = maxf(peak,difference)
+			_check(difference < 0.12,"%s silhouette jumped at tick %d"%[id,tick])
+		previous = cell
+	print("%s largest single-tick silhouette change at camp: %.1f%%"%[id,peak*100])
+
+func _delta(frame: Image, previous: Image) -> float:
+	var difference := 0
+	var area := 0
+	for y in CELL:
+		for x in CELL:
+			var a := frame.get_pixel(x,y).a>0.5
+			var b := previous.get_pixel(x,y).a>0.5
+			area += int(a or b)
+			difference += int(a!=b)
+	return difference/float(maxi(area,1))
+
 func _origin(i: int) -> Vector2i:
 	return Vector2i(i%ATLAS_COLS, floori(i/float(ATLAS_COLS)))*CELL
 
-func _plates(frames: Array) -> void:
+func _plates(frames: Array, ticks_per_beat := 5.0) -> void:
 	for i in frames.size():
 		var key: Dictionary = frames[i]
 		var at := Vector2(_origin(i))+FOOT
-		animals.draw(board,key.id,at,SIZE,key.beat/12.0,key.clip,-1 if key.clip=="reunion" else 1,key.beat)
+		animals.draw(board,key.id,at,SIZE,key.beat*ticks_per_beat/60.0,key.clip,-1 if key.clip=="reunion" else 1,key.beat)
 
 func _meeting(id: String) -> void:
 	var offset: Vector2 = PALM_OFFSET[id]
@@ -123,15 +164,7 @@ func _validate(atlas: Image, frames: Array) -> void:
 					_check(absi(stamps[j]-planted[key.id][j])<=3, "foot drift >1 unit in "+clip)
 				key["planted"] = true
 		if key.beat>1:
-			var difference := 0
-			var area := 0
-			for y in CELL:
-				for x in CELL:
-					var a := frame.get_pixel(x,y).a>0.5
-					var b := previous.get_pixel(x,y).a>0.5
-					area += int(a or b)
-					difference += int(a!=b)
-			var ratio := difference/float(maxi(area,1))
+			var ratio := _delta(frame,previous)
 			max_difference = maxf(ratio,max_difference)
 			_check(ratio < 0.5, "inspect large change: %s at %d"%[clip,key.beat])
 		previous = frame

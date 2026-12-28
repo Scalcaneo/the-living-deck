@@ -20,9 +20,9 @@ func paint() -> void:
 	var brace := pose == "guard"
 	var cock := pose == "explore"
 	if pose == "reunion":
-		lean = LEAN[beat]
-		fold = FOLD[beat]
-		stride = STEP[beat]
+		lean = channel(LEAN)
+		fold = channel(FOLD)
+		stride = channel(STEP)
 	elif brace:
 		lean += 0.36
 		fold += 0.37
@@ -79,7 +79,10 @@ func _face(fold: float, breath: float) -> void:
 	for side in [1,-1]:
 		var ear := Vector2(17,-20) if side > 0 else Vector2(0,-17)
 		var angle := -0.02 if side > 0 else -0.67
-		part(ear, angle-fold*1.18 + 0.032*sin(5*t+side) + (0.13*maxf(0,sin(5*t))**14 if side < 0 else 0.0))
+		# The far ear feels the wrist first, the nearer ear folds a little later.
+		var bend := channel(FOLD,0.28) if side < 0 and pose=="reunion" else fold
+		var twitch := maxf(0.0,sin(5*t))**14 if side < 0 else 0.0
+		part(ear, angle-bend*1.18 + 0.032*sin(5*t+side) + 0.13*twitch)
 		p([1,10,[-19,-18,-20,-64,-2,-82],[15,-72,21,-34,1,10]], FUR if side<0 else FLANK,3.6)
 		p([-12,-55,[-10,-68,-6,-76,-2,-82],[7,-75,10,-65,12,-52],5,-58,0,-50,-5,-59],INK,0)
 		p([0,0,[-12,-27,-9,-56,-2,-68],[6,-58,14,-33,0,0]],PINK if side<0 else RUST,1.8)
@@ -96,8 +99,8 @@ func _face(fold: float, breath: float) -> void:
 	o(50,-5,1.6,0.9,PINK)
 	o(10,-9,13,10,LIGHT,0,-0.28)
 	var open := blink(1.5)
-	if pose == "reunion" and beat >= 12:
-		open = [0.85,0.39,0.09,0.15][beat-12]
+	if pose == "reunion" and beat >= 11:
+		open = Curves.sample([1.0,0.85,0.39,0.09,0.15],beat - 11.0)
 	o(13,-10,8.6,9*open,INK,0,-0.12)
 	if open>0.5:
 		o(15,-7,5,3*open,FLANK)

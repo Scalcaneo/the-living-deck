@@ -18,11 +18,13 @@ func paint() -> void:
 	var meet := pose == "reunion"
 	var stack := pose == "guard" or pose == "act"
 	var slide := pose == "explore"
-	var peak := float(PEAK[beat]) if meet else sin(3*t)*1.85
-	var tip := float(TIP[beat]) if meet else sin(3*t+0.7)*0.027
-	var spread := float(SPREAD[beat]) if meet else 0.0
-	var give := float(OFFER[beat]) if meet else 0.0
-	var release := float(RELEASE[beat]) if meet else 0.0
+	var peak := channel(PEAK) if meet else sin(3*t)*1.85
+	var tip := channel(TIP) if meet else sin(3*t+0.7)*0.027
+	var spread := channel(SPREAD) if meet else 0.0
+	var give := channel(OFFER) if meet else 0.0
+	var release := channel(RELEASE) if meet else 0.0
+	if meet:
+		peak += 0.95 * sin(t*3.0) * smoothstep(11.0,15.0,beat)
 	var twitch := sin(t*4.6)
 	if slide:
 		tip += 0.28
@@ -63,7 +65,9 @@ func paint() -> void:
 	if stack:
 		part(Vector2(-66,-61),3.72)
 	else:
-		var hold := Vector2(little.x+2,little.y-18).lerp(Vector2(71,-29),give)
+		# The key follows the turning wrist, then rests on the palm as the claw opens.
+		var hold := little + Vector2(2,-18).rotated(aim)
+		hold = hold.lerp(Vector2(71,-29),smoothstep(0.6,1.0,give))
 		part(hold,lerpf(-0.35+sin(t*4.6)*0.09,0.41,give))
 	_key()
 

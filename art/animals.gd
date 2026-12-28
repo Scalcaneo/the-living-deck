@@ -31,7 +31,7 @@ var _species := {
 	"sedge":preload("res://art/fauna/sedge.gd").new(),
 }
 
-func draw(c: CanvasItem, id: String, foot: Vector2, size: float, time: float, pose: String = "idle", face: int = 1, beat: int = 0) -> void:
+func draw(c: CanvasItem, id: String, foot: Vector2, size: float, time: float, pose: String = "idle", face: int = 1, beat: float = 0.0) -> void:
 	if not _species.has(id):
 		print_at(c, id, foot - Vector2(0, size * 0.5), size, Color("#56a894"))
 		return
