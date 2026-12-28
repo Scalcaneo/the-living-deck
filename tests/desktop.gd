@@ -1,7 +1,8 @@
 extends SceneTree
-## An external runner also usable against the exported Linux executable.
+## Drive a packaged Linux or Windows executable through the same complete duel.
 var host
 var output:String
+var fixture_prefix:String
 
 func _init():
 	var args = OS.get_cmdline_user_args()
@@ -10,6 +11,26 @@ func _init():
 		quit(1)
 		return
 	run.call_deferred(args[-1])
+
+func _finalize():
+	if fixture_prefix.is_empty():
+		return
+	for suffix in ["",".bak",".tmp",".bak.tmp"]:
+		var path = fixture_prefix+"journey"+suffix
+		if FileAccess.file_exists(path) and DirAccess.remove_absolute(path)!=OK:
+			push_error("Could not remove "+path)
+
+func restore_mid_pin() -> bool:
+	var snapshot = host.s.duplicate(true)
+	if not snapshot.borrowed or snapshot.pin_left!=270 or not host.persist():
+		return false
+	var slot = host.archive.read_slot("journey")
+	var backup = host.archive.read_slot("journey.bak")
+	if slot.get("state")!=snapshot or backup.get("state",{}).get("phase")!="camp":
+		return false
+	host.cover()
+	host.resume(slot)
+	return host.s==snapshot
 
 func photograph(name):
 	host.ui.refresh()
@@ -21,11 +42,12 @@ func photograph(name):
 
 func run(folder):
 	var demo = JSON.parse_string(FileAccess.get_file_as_string(folder+"/tests/rules_purl.json"))
-	output = folder+"/build/stills"
+	output = folder.path_join("build/stills-windows" if OS.get_name()=="Windows" else "build/stills")
 	DirAccess.make_dir_recursive_absolute(output)
 	host = load("res://main.tscn").instantiate()
 	root.add_child(host)
-	host.archive.base = "user://desktop-check-"
+	fixture_prefix = output.path_join("desktop-check-%d-"%OS.get_process_id())
+	host.archive.base = fixture_prefix
 	host.set_physics_process(false)
 	host.set_process_input(false)
 	await photograph("cover")
@@ -41,6 +63,10 @@ func run(folder):
 	await photograph("camp")
 	host.process_keys({"use":true})
 	for t in int(demo.result.ticks):
+		if t==750 and not restore_mid_pin():
+			push_error("Failed to rotate and resume the desktop save at tick 750")
+			quit(1)
+			return
 		var input = {}
 		for interval in demo.inputs:
 			if interval[1]<=t and t<interval[2]:
@@ -62,11 +88,9 @@ func run(folder):
 	for t in 152: host.process_keys({})
 	await photograph("unfastened")
 	var s = host.s
-	for file in ["journey","journey.bak"]:
-		DirAccess.remove_absolute(host.archive.base+file)
 	if s.phase!="won" or s.hearts!=4 or not s.borrowed or s.hits!=15 or s.pinned!=-1:
 		push_error("Desktop replay diverged")
 		quit(1)
 	else:
-		print("PASS • desktop replay, 15 marks, 4 hearts, borrowed and returned")
+		print("PASS • desktop replay, mid-pin save and resume, 15 marks, 4 hearts, borrowed and returned")
 		host.shutdown()
