@@ -14,7 +14,12 @@ func _init():
 	assert(host.s.choice.purl=="guard")
 	host.process_keys({"use":true})
 	for i in 480:
-		host.process_keys({"act":true,"jump":i==0})
+		var move = {"act":true,"jump":i==0}
+		if i<46:
+			move.left = true
+		elif i==46:
+			move.right = true
+		host.process_keys(move)
 	assert(host.s.pinned==1)
 	host.process_keys({"pause":true})
 	for i in 100:
