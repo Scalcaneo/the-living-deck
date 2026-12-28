@@ -16,6 +16,7 @@ func _init() -> void:
 	route()
 	first_duel()
 	movement()
+	boss()
 	print("Rules checks: %d passed, %d failed" % [passed, failures])
 	quit(int(failures > 0))
 
@@ -125,3 +126,46 @@ func movement() -> void:
 
 func impact(game, kind: String) -> void:
 	game.s.shots.append({"kind": kind, "x": game.s.x, "y": game.s.y - 16, "vx": 0, "vy": 0})
+
+
+func boss() -> void:
+	for phase in [1, 2]:
+		for instant in [299, 300, 479, 480]:
+			var game := Game.new()
+			game.practice(phase)
+			game.s.t = instant
+			game.s.shots = [{"kind": "mark", "x": 530, "y": 240, "vx": 240, "vy": 0}]
+			game.tick()
+			var exposed: bool = instant in [300, 479]
+			verify(game.s.hits == int(exposed), "contact on tick %d in phase %d" % [instant, phase])
+		var fight := Game.new()
+		fight.practice(phase)
+		var warnings := 0
+		for i in 300:
+			if fight.score().aim:
+				warnings += 1
+			fight.tick()
+		verify(warnings == (42 if phase == 2 else 0), "delayed pin warning duration")
+		var pin_times := []
+		for event in fight.s.events:
+			if event.kind in ["pin", "delayed", "crease"]:
+				pin_times.append(event.tick)
+		verify(pin_times == [60, 87, 156 if phase == 2 else 114, 246], "attack score")
+	for reverse in [false, true]:
+		var game = duel()
+		game.s.t = 300
+		game.s.hearts = 1
+		game.s.hp = 1
+		impact(game, "pin")
+		game.s.shots.append({"kind": "mark", "x": 530, "y": 216, "vx": 240, "vy": 0})
+		if reverse:
+			game.s.shots.reverse()
+		game.tick()
+		verify(game.s.phase == "won" and game.s.hearts == 0, "victory wins simultaneous lethal trade")
+	var lane = duel()
+	lane.s.t = 300
+	lane.s.x = 470
+	lane.s.y = 264
+	for i in 68:
+		lane.tick({"act": true})
+	verify(lane.s.hits == 3 and lane.s.ink == 2, "right ledge lane and third hit ink")

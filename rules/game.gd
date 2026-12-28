@@ -190,7 +190,7 @@ func tick(input := {}) -> void:
 		_controls(input)
 		_attack(timing)
 		_motion()
-		_contacts(timing.open)
+		_damage(_contacts(), timing.open)
 		if s.hp <= 0 or s.hearts <= 0:
 			_bank()
 			s.phase = "won" if s.hp <= 0 else "lost"
@@ -288,6 +288,9 @@ func _motion() -> void:
 		s.vy = 0.0
 	elif was_grounded:
 		s.grace = 6
+	for shot in s.shots:
+		shot.x += shot.vx / HZ
+		shot.y += shot.vy / HZ
 
 
 func track() -> int:
@@ -336,32 +339,24 @@ func _use() -> bool:
 	return true
 
 
-func _contacts(vulnerable: bool) -> void:
+func _contacts() -> Array:
 	var remaining := []
+	var contacts := []
 	for shot in s.shots:
-		shot.x += shot.vx / HZ
-		shot.y += shot.vy / HZ
 		if shot.x < 0 or shot.x > 640 or shot.y < 0 or shot.y > 320:
 			continue
 		if shot.kind in ["mark", "return"]:
 			if absf(shot.x - 550) <= 16 and shot.y >= 216 and shot.y <= FLOOR_Y:
-				if vulnerable or shot.kind == "return":
-					s.hp = maxi(0, s.hp - 1)
-					_event("damage", "", shot.x, shot.y)
-					if shot.kind == "mark":
-						s.hits += 1
-						if s.hits % 3 == 0:
-							s.ink = mini(INK_CAP, s.ink + 1)
-				else:
-					_event("dust", "", shot.x, shot.y)
+				contacts.append(shot)
 				continue
-		elif _threat(shot, remaining):
+		elif _threat(shot, remaining, contacts):
 			continue
 		remaining.append(shot)
 	s.shots = remaining
+	return contacts
 
 
-func _threat(shot: Dictionary, remaining: Array) -> bool:
+func _threat(shot: Dictionary, remaining: Array, contacts: Array) -> bool:
 	var point := Vector2(shot.x, shot.y)
 	var center := Vector2(s.x, s.y - 16)
 	if shot.kind == "crease":
@@ -396,14 +391,31 @@ func _threat(shot: Dictionary, remaining: Array) -> bool:
 			s.shield = 0
 		_remember("knell", "guard")
 		_event("block", "knell", shot.x, shot.y)
-	elif s.invuln == 0:
-		s.hearts -= 1
-		s.invuln = 72
-		if shot.kind != "crease":
-			s.push = -12 if shot.vx <= 0 else 12
-		s.last_hit = CAUSES[shot.kind]
-		_event("hit", s.last_hit)
+	else:
+		contacts.append(shot)
 	return true
+
+
+func _damage(contacts: Array, vulnerable: bool) -> void:
+	# All interceptions resolve before any damage. Test victory only after both
+	# sides have been processed, so projectile insertion order cannot decide a tie.
+	for shot in contacts:
+		if shot.kind == "mark" and not vulnerable:
+			_event("dust", "", shot.x, shot.y)
+		elif shot.kind in ["mark", "return"]:
+			s.hp = maxi(0, s.hp - 1)
+			_event("damage", "", shot.x, shot.y)
+			if shot.kind == "mark":
+				s.hits += 1
+				if s.hits % 3 == 0:
+					s.ink = mini(INK_CAP, s.ink + 1)
+		elif s.invuln == 0:
+			s.hearts -= 1
+			s.invuln = 72
+			if shot.kind != "crease":
+				s.push = -12 if shot.vx <= 0 else 12
+			s.last_hit = CAUSES[shot.kind]
+			_event("hit", s.last_hit)
 
 
 func _cleanup(timing: Dictionary) -> void:
