@@ -169,8 +169,11 @@ func _wing(mount: Vector2, angle: float) -> void:
 	# Nested, independently pinned printing blades.
 	for i in range(7):
 		var pivot := mount + Vector2(2,-7).rotated(deg_to_rad(angle))
-		var scale := (1.0 - i * 0.063) * minf(1.0,(-mount.y + 3) / 68.0)
-		at(pivot,angle + 3 - i * 7,scale,scale)
+		var blade_angle := angle + 3 - i * 7
+		var tip := Vector2(24,68).rotated(deg_to_rad(blade_angle))
+		# Retract the printing blade into its socket before it reaches the ground.
+		var scale := minf(1.0 - i * 0.063, (-pivot.y - 3.0) / maxf(1.0,tip.y))
+		at(pivot,blade_angle,scale,scale)
 		cut([-9,-2,-8,22,[0,42,11,56,24,68],[29,46,23,12,10,1]],FOG if i % 2 else ENAMEL,1.4)
 		cut([-7,16,8,24,23,65,[11,54,2,40,-7,16]],STEEL)
 		cut([10,16,17,20,22,51,19,45],SNOW)
@@ -233,7 +236,7 @@ func _heron(mount: Vector2, head: Vector2, tilt: float, jaw: float, latch: float
 
 func _coat(body: Vector2) -> void:
 	at(body)
-	cut([-9,-92,8,-93,19,-79,13,-53,19,-37,0,-29,-19,-35,-12,-58,-19,-82],CLOTH,1.8)
+	cut([-9,-92,8,-93,19,-79,13,-53,19,-37,0,-35,-19,-35,-12,-58,-19,-82],CLOTH,1.8)
 	cut([-5,-86,13,-88,13,-61,5,-45,-15,-55,-15,-78],MADDER)
 	cut([4,-83,11,-87,8,-59,6,-53,-7,-65],PLUM)
 	ink([-16,-80,-5,-77,8,-81,14,-86],SUN,1.6)
