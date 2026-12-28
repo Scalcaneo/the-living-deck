@@ -107,111 +107,360 @@ def cattail(x,y,h,angle,c,col2):
     line([(tx-2,ty-3),(tx-2+h*.17*cos(angle),ty+h*.17*sin(angle))],col2,.8)
 
 
-def willow(x,y,h,col):
+# Separate the scene and card seeds so changes to a distant copse don't
+# move a blossom on a companion's plate.
+def seed(value):
+    global rng
+    r.seed(value)
+    rng = np.random.default_rng(value)
+
+
+def taper(a, b, c, width, col):
+    """A tapered quadratic for branches, roof ridges and bird wings."""
+    path = []
+    for j in range(17):
+        v = j/16
+        u = 1-v
+        path.append(tuple(u*u*x + 2*u*v*y + v*v*z for x,y,z in zip(a,b,c)))
+    sides = [[],[]]
+    for j, (x,y) in enumerate(path):
+        x2,y2 = path[min(16,j+1)]
+        angle = m.atan2(y2-y,x2-x)
+        w = width*(1-j/16)
+        sides[0].append((x-sin(angle)*w, y+cos(angle)*w))
+        sides[1].append((x+sin(angle)*w, y-cos(angle)*w))
+    poly(sides[0]+sides[1][::-1],col)
+
+
+def night_sky(x0, y0, rad, haze):
+    d=np.hypot(X-x0,Y-y0)
+    # Amber light at water level, turquoise near the paper moon.
+    sky=gradient(Y+haze,[(0,"041529"),(114,"102e4d"),(244,"28627a"),
+                         (312,"76aaac"),(359,"efc183"),(405,"d88b65")])
+    sky+=np.exp(-(d/244)**2)[:,:,None]*np.array([52,57,39])
+    glow=np.maximum(0,d-rad)
+    sky+=np.exp(-glow[:,:,None]/42)*np.array([49,43,15])
+    sky+=np.exp(-glow[:,:,None]/9)*np.array([37,28,7])
+    moon=gradient(Y+haze*.3,[(y0-rad,"fffce1"),(y0,"fff0b0"),(y0+rad,"ffce78")])
+    moon+=np.maximum(0,grain(23)+.35*grain(6))[:,:,None]*np.array([-4,-8,-12])
+    sky=np.where((d<rad)[:,:,None],moon,sky)
+    layer(sky)
+    for i in range(370):
+        x,y=U(0,W),U(0,348)
+        if m.dist((x,y),(x0,y0))<rad+6:continue
+        size=U(.32,1.18)
+        if i%21==0:star(x,y,U(2,4.6),"f6db9b")
+        else:oval(x,y,size,size,rgb("fff3ba",U(55,178)))
+
+    # Engraved halo with a compass mark at each quarter.
+    for k,alpha in [(rad-2,122),(rad+13,95),(rad+17,70),(rad+45,53)]:
+        box=[pt(x0-k,y0-k),pt(x0+k,y0+k)]
+        pen.ellipse(box,outline=rgb("fff2b8",alpha),width=1)
+    for i in range(72):
+        a=i*pi/36
+        p = lambda r: (x0+cos(a)*r,y0+sin(a)*r)
+        inner=rad+13
+        if i%18==0:
+            star(*p(inner+2),4,rgb("fff0b1",191))
+        else:
+            line([p(inner),p(inner+(6 if i%3==0 else 2))],rgb("f6d798",94),.65)
+
+    # The cloud contours turn towards the moon like a wet brush.
+    for x,y,span in [(312,200,247),(290,257,229),(694,203,252),(670,265,310),
+                     (380,295,275),(790,296,302),(630,340,194)]:
+        for j in range(26):
+            a=x+U(-.1,.55)*span
+            dy=U(-6,8)
+            leaf(a,y+dy,-.03,U(.11,.73)*span,U(.25,2.1),
+                 rgb("f9edc7",U(8,36)),U(-2,1))
+    # Two families flying in loose formation across the light.
+    for x,y,w,f in [(-73,-11,6,-1),(-52,11,8,1),(-29,9,4,1),
+                    (45,30,10,1),(65,22,7,-1),(86,12,6,1),(117,8,4,1),
+                    (155,-3,4,-1),(-117,-11,3,-1),(-135,-22,5,1)]:
+        a,b=x0+x,y0+y
+        for side in [-1,1]:
+            taper((a,b),(a+w*.33*side,b-w*.53*f),(a+w*side,b-w*.48),w*.13,"163c50")
+
+
+def wooded_ridge(x0, depth, color, edge, roughness):
+    # Jagged fir silhouettes with decreasing detail in the distance.
+    j=depth
+    profile=[]
+    for x in range(-3,W+4,2):
+        y=edge + roughness*(.45*sin(x/109+j*2)+.24*sin(x/39-j)+.28*sin(x/22+2*j)+.11*sin(x/9))
+        y-=max(0,abs(x-x0)-190)*.14
+        profile.append((x,y+U(-1.4,1.4)))
+        if r.random() < .51:
+            ht=U(4,16)*(.65+.22*j)*(1+.2*sin(x*.3))
+            w=ht*U(.2,.32)
+            crest=[(x,y-ht)]
+            for d in [-1,1]:
+                for p in [.43,.62,.86,1.14]:
+                    crest.extend([(x+d*p*w,y+ht*(p-1)),(x+d*p*w*.32,y+ht*(p-1.14))])
+                if d==-1:crest.reverse()
+            poly(crest,color)
+    poly(profile+[(W+2,410),(-2,410)],color)
+
+
+def stilt_house(x,y,w,h,left_light,high=False):
+    """Folded pagoda roof above a flood-proof open foundation."""
+    side = 1 if left_light else -1
+    def p(u,v):
+        return x+side*u*w, y+v*w
+    body="133a4c"
+    shade="0e2e41"
+    glow="507780"
+    # The floodline is at 405, so even the tallest towers need pilings.
+    for i in [-.41,-.13,.06,.33]:
+        a,b=p(i,h)
+        line([(a,404),(a,b)],shade,w*.09)
+    for a in [-.37,.05]:
+        line([p(a,h),p(a+.26,h+.26)],body,1.35)
+        line([p(a+.26,h),p(a,h+.26)],body,1.35)
+    poly([p(-.49,-.03),p(.49,-.03),p(.49,h),p(-.49,h)],body)
+    poly([p(-.49,-.05),p(-.19,.03),p(-.19,h),p(-.49,h-.015)],"286072")
+    poly([p(-.19,.04),p(.49,-.03),p(.49,.11),p(-.19,.16)],shade)
+    # Engraved horizontal siding is quieter than the lit window slits.
+    for j in range(3,int(h*14)):
+        v=j/14
+        line([p(-.48,v),p(-.21,v+.01)],rgb(glow,115),.45)
+        line([p(-.18,v+.01),p(.47,v)],rgb(glow,47),.45)
+    for v in [h-.07,h]:
+        line([p(-.58,v),p(-.15,v+.024),p(.58,v)],shade,1.65)
+        line([p(-.58,v),p(-.15,v+.024)],glow,.65)
+    for u in [-.48,-.2,.48]:
+        line([p(u,.02),p(u,h)],shade,1.2)
+    for row in range(max(1,int((h-.1)/.37))):
+        for i,u in enumerate([-.35,-.07,.1,.27,.39]):
+            v=.22+row*.37
+            bright=(i==0 or (i!=4 and U(0,1)<.55)) and v<h-.14
+            if v>h-.13: continue
+            a,b=p(u,v)
+            if bright:
+                oval(a,b,w*.116,w*.15,rgb("f8d990",15))
+            line([p(u,v-.038),p(u,v+.085)],"ffc881" if bright else "0b293e",w*.057)
+            line([p(u-.048,v+.013),p(u+.052,v+.013)],shade,.55)
+    # A steep roof with a turned lip and light catching only its near verge.
+    top=-.86 if high else -.66
+    poly([p(-.8,-.03),p(-.44,-.195),p(-.22,-.4),p(.01,top),
+          p(.28,-.32),p(.47,-.18),p(.79,-.05),p(-.19,.086)],shade)
+    poly([p(-.8,-.03),p(-.44,-.195),p(-.22,-.4),p(.01,top),p(-.19,.086)],"2c596a")
+    for u in [-.66,-.47,-.28,.01,.24,.5,.67]:
+        line([p(.01,top),p(u*.65,-.21),p(u,.059-abs(u+.15)*.096)],rgb(glow,138),.64)
+    line([p(-.81,-.054),p(-.19,.064),p(.78,-.058)],"759694",.86)
+    line([p(-.81,-.07),p(-.45,-.205),p(-.21,-.42),p(.01,top)],"b0b490",.7)
+    if high:
+        # Tall stacks double as a lantern for the boatmen.
+        poly([p(-.12,top+.14),p(-.12,top-.13),p(.11,top-.13),p(.11,top+.14)],shade)
+        line([p(-.04,top-.1),p(-.04,top+.06)],"fad286",w*.064)
+        poly([p(-.25,top-.12),p(0,top-.39),p(.25,top-.12)],body)
+        top-=.37
+    line([p(.01,top+.05),p(.01,top-.26)],"16344a",1.15)
+    oval(*p(.01,top-.195),1.2,1.2,"ccab73")
+
+
+def district():
+    # The aqueduct links the cisterns on opposite banks. Negative spaces
+    # under each arch let the more distant hills show through.
+    for a,b,y in [(349,485,387),(470,561,379),(714,903,382),(875,1000,374)]:
+        span=(b-a)/7
+        for k in range(7):
+            x=a+span*k
+            path=[(x+span*i/18, y+17-sin(pi*i/18)**.54*12) for i in range(19)]
+            poly([(x,y),(x,y+20)]+path+[(x+span,y+20),(x+span,y)],"183e50")
+            line([(x,y+7),(x,405)],"163c4a",3)
+            line([(x,y-6),(x,y)],"183e50",1.3)
+        line([(a,y-4),(b,y-4)],"235666",1.2)
+        line([(a,y),(b,y)],"456f76",1.1)
+    stilt_house(448,364,33,.56,False)
+    stilt_house(486,345,45,.96,False)
+    stilt_house(532,359,27,.86,False)
+    stilt_house(827,343,54,.75,True)
+    stilt_house(893,340,36,1.27,True)
+    stilt_house(866,356,46,.74,True)
+    stilt_house(773,322,41,1.47,True,True)
+    stilt_house(739,357,31,.92,True)
+    for x in [441,538,720,775,817,925]:
+        line([(x,405),(x,379)],"153441",1.6)
+        line([(x,380),(x+8,380)],"153441",1.3)
+        oval(x+7,386,2,3,rgb("e9b666",186))
+        oval(x+7,386,5,6,rgb("e9b666",24))
+
+
+def willow(x,y,h):
+    """A scarred leaning trunk, with strands hanging in uneven curtains."""
     sign=1 if x<600 else -1
+    bark="092637"
     def p(t,v):
         return x+sign*h*t,y+h*v
-    poly([p(0,0),p(.1,-.36),p(.07,-.5),p(.19,-.72),p(.115,-.51),p(.16,-.35),p(.105,-.04),p(.14,0)],col)
-    for k in range(8):
-        a=U(-.14,.45)
-        q=U(-.88,-.6)
-        line([p(.115,-.41),p(a*.5,-.61),p(a,q)],col,h*.017)
+    # A visibly twisted fork, including the broken knee in the trunk and
+    # exposed roots on its outside bank.
+    poly([p(-.145,0),p(-.039,-.107),p(.017,-.33),p(.052,-.416),
+          p(.033,-.61),p(.095,-.559),p(.122,-.415),p(.085,-.32),
+          p(.058,-.15),p(.079,-.074),p(.24,0)],bark)
+    for j in range(12):
+        a=U(-.08,.04)
+        taper(p(a*.32+.04,-.23),p(a,-.06),p(a*5,0),U(.005,.04)*h,bark)
+    for i in range(11):
+        u=U(.058,.089)
+        taper(p(u,-.4),p(u-.08,-.2),p(u-.052,-.032),h*U(.002,.006),
+              rgb("376477",U(36,112)))
+    taper(p(.123,-.437),p(.068,-.328),p(.056,-.175),.006*h,"2e5b67")
+    taper(p(.085,-.47),p(.025,-.38),p(.028,-.27),.007*h,"1f4653")
+    # Branch endpoints vary in height to keep windows of open sky.
+    points=[]
+    for j,(a,b) in enumerate([(-.22,-.69),(-.125,-.84),(.037,-.93),(.23,-.86),
+                              (.37,-.76),(.48,-.71),(.25,-.59),(-.21,-.52)]):
+        a+=U(-.04,.04)
+        b+=U(-.055,.055)
+        root=p(.069,-.39-U(.0,.07))
+        q=p(a*.85,b+.24)
+        tip=p(a,b)
+        taper(root,q,tip,.032*h,bark)
+        taper(p(.09,-.43),q,tip,.006*h,rgb("497378",72))
+        for side in [-1,1]:
+            taper(p(.075,-.45),p(a*.86,b+.12),p(a+.13*side,b+.066),h*.014,bark)
+        points.append((a,b))
+    for a,b in points:
+        for j in range(24):
+            u=U(-.137,.137)
+            top=b+u*u*4+U(-.035,.034)
+            tx,ty=p(a+u,top)
+            length=U(.18,.47)
+            end=min(-.087,top+length)
+            q=p(a+u+U(-.06,.035),top+length*.56)
+            taper((tx,ty),q,p(a+u-.017,end),U(.003,.017)*h,"103344")
+            for k in range(8):
+                v=k*.118
+                side=1 if k%2 else -1
+                bx=tx+sin(pi*v)*(q[0]-tx)*.45
+                by=ty+(end-top)*v*h
+                leaf(bx,by,1.62+.26*side,U(.026,.10)*h,.006*h,
+                     C(["0b293b","113348","13374a"]),side*.004*h)
+            if j%4==0:
+                taper((tx,ty),q,p(a+u-.021,end+.012),.003*h,rgb("5a8782",75))
+    # Crowns use short slash marks to break up their outlines.
+    for a,b in points:
+        for j in range(38):
+            u=U(-.148,.153)
+            top=b+u*u*4+U(-.047,.018)
+            tx,ty=p(a+u,top)
+            leaf(tx,ty,1.55+U(-.31,.31),U(.088,.23)*h,U(.009,.034)*h,bark,h*.012)
+            for k in range(7):
+                x1,y1=tx+U(-.02,.02)*h,ty+U(-.025,.045)*h
+                leaf(x1,y1,U(.6,2.41),h*U(.018,.077),h*.005,
+                     C(["0f3042","133747","103344","092537"]),.005*h)
+        for j in range(25):
+            u=U(-.05,.145)
+            tx,ty=p(a+u,b+u*u*3.7+U(-.05,-.02))
+            leaf(tx,ty,U(1.11,2.13),U(.012,.06)*h,.003*h,rgb("568d86",79),.004*h)
+
+
+        # Trailing young shoots bridge the darker masses of hanging moss.
+        for i in [2,5,6]:
+            tx,ty=p(a+.127,b+.042)
+            ex,ey=p(a+.147+.03*sin(i),min(-.08,b+.25+i*.042))
+            for j in range(21):
+                t=j/21
+                point=(tx+(ex-tx)*t+sin(t*6)*4,ty+(ey-ty)*t)
+                leaf(*point,1.49+(-1)**j*.37,h*(.04-.016*t),
+                     h*.003,rgb("244e5b",146),h*.004)
+
+
+def canal(x0,horizon):
+    # Reflect the painted banks in several bands of increasingly long waves.
+    start_y=round(horizon*S)
+    source=np.asarray(im)
+    z=Y[start_y:]-horizon
+    patches=grain(16)[start_y:]
+    phase=rng.uniform(0,pi*2,(len(z),1))
+    swell=np.sin(z*.21+X*.026+patches*.21)
+    fine=np.sin(z*3.4+X*.07+phase)
+    crests=patches*.3+swell*.18+fine*.5+sin(.6)*np.cos(z*.80+X*.013)
+    horizontal=np.rint(S*(X+crests*(2+z*.12))).astype(np.int32).clip(0,len(X[0])-1)
+    vertical=np.rint(S*(horizon-z*1.44+crests*(3+z*.164))).astype(np.int32).clip(0,start_y-1)
+    reflected=source[vertical,horizontal,:3]
+    water=gradient(z+patches*2,[(0,"568f8f"),(47,"276879"),(130,"154456"),(290,"0b273d")])
+    mix=np.exp(-z/83)[:,:,None]*.7
+    water=water*(1-mix)+reflected*mix
+    arc=(X-x0+crests*z*.13)/(41+z*.64)
+    water+=np.exp(-arc*arc)[:,:,None]*np.array([93,56,16])
+    water+=crests[:,:,None]*np.array([5,6,7])
+    im.paste(Image.fromarray(np.clip(water,0,255).astype(np.uint8)),(0,start_y))
+    for i in range(2110):
+        x=U(0,W)
+        y=horizon+U(0,1)**1.43*(H-horizon)
+        f=(y-horizon)/(H-horizon)
+        width=U(4,23)*(1+f*2)
+        color=C(["0b354b","061f32","72bbb5","267282"])
+        if abs(x-x0)<U(13,61+f*187):
+            color=C(["ffd991","ffbf73","ffedb1"])
+        leaf(x,y,U(-.032,.032),width,U(.27,.66)+f*.67,rgb(color,U(23,132)),U(-.8,.8))
+    # The boat lamps cast far less light than the moon.
+    for x in [441,538,720,775,817,925]:
         for j in range(20):
-            t=U(-.14,.14)
-            bx,by=p(a+t,q+t*t*3)
-            oval(bx,by,h*.054,h*.048,col)
-            leaf(bx,by,1.58,h*U(.1,.46),h*U(.002,.013),col,h*.022)
-            line([(bx,by),(bx+h*.016,by+h*U(.15,.4))],col,.7)
+            a,b=x+U(1,8)+sin(j),horizon+j*U(1.4,2.7)
+            leaf(a,b,0,U(1,j*.6+5),U(.15,.71),rgb("dfa672",U(39,129)))
+
+
+def mudflat(side,length,y,col):
+    x0=0 if side==1 else W
+    def edge(d):
+        return x0+side*d,y+sin(d/39)*4+sin(d/15)*2+(d-length)*.11
+    path=[edge(d) for d in range(length+1)]
+    for d in range(length):
+        x,b=edge(d)
+        if U(0,1)<.22:
+            leaf(x,b+2,U(-2,-1.1),U(3,20),U(.44,2.45),col)
+        if d%35==0:
+            oval(x,b+1,U(6,20),U(3,6),col)
+    # On the water side, add narrow ledges stepping down to the waterline.
+    for i in range(20):
+        a,b=edge(U(0,length))
+        line([(a,b+3),(a+U(-22,22),b+U(9,24))],rgb(col,85))
+    poly(path+[(x0+side*(length-23),y+4),(x0+side*(length-124),y+11),(x0,y+18)],col)
+    for k in range(39):
+        a=x0+side*U(0,length)
+        b=y+U(3,23)
+        leaf(a,b,0,U(8,45),U(.32,1.1),rgb(col,103))
+    for k in range(9):
+        x,b=edge(U(10,length))
+        for j in range(8):
+            leaf(x,b,U(-2.4,-.68),U(8,29),U(.5,2.05),C([col,"113443"]),U(-2,2))
 
 
 def marsh(title):
+    seed(3353 if title else 926)
     start(1280,720,1.5)
     x0,y0,rad=(861,204,132) if title else (607,213,87)
-    d=np.hypot(X-x0,Y-y0)
+    horizon=405
     haze=grain(72)*9+grain(32)*4+grain(7)
-    horizon=408
-    sky=gradient(Y+haze,[(0,"06182e"),(110,"103352"),(245,"266079"),(356,"7aaba8"),(412,"ffc28a"),(461,"47828c"),(690,"0e2e40")])
-    sky+=np.exp(-(d/268)**2)[:,:,None]*np.array([56,57,42])
-    sky+=np.exp(-np.maximum(0,d-rad)[:,:,None]/42)*np.array([45,37,16])
-    moon=gradient(Y+haze,[(y0-rad,"fffbd7"),(y0+rad,"ffd383")])
-    sky=np.where((d<rad)[:,:,None],moon+grain(9)[:,:,None]*2,sky)
-    layer(sky)
-    for i in range(330):
-        x,y=U(0,1280),U(0,348)
-        if m.dist((x,y),(x0,y0))<rad+6:continue
-        size=U(.4,1.5)
-        if i%17==0:star(x,y,U(2,5),"f6db9b")
-        else:oval(x,y,size,size,rgb("fff3ba",U(65,205)))
-    for j in [rad+10,rad+14,rad+55]:
-        pen.ellipse([pt(x0-j,y0-j),pt(x0+j,y0+j)],outline=rgb("ffe2a3",102 if j!=rad+55 else 50),width=1)
-    for i in range(21):
-        x=U(-50,W)
-        y=U(160,370)
-        for j in range(10):
-            leaf(x+U(-130,130),y+U(-8,8),-.035,U(60,290),U(.25,3),rgb("f0e7bd",U(12,53)),U(-3,4))
-    for i in range(11):
-        x=U(x0-245,x0+260)
-        y=y0+sin((x-x0)*.018)*32+U(-12,32)
-        w=U(3,9)
-        poly([(x-w,y-w*.6),(x-w*.42,y-w*.56),(x,y),(x+w*.5,y-w*.34),(x+w,y-w*.3),(x,y+w*.2)],"1a4054")
-    for j,(h,base,col) in enumerate([(56,341,"658d91"),(43,359,"386b78"),(32,375,"235669"),(25,396,"173f53")]):
-        profile=[]
-        for x in range(-2,W+4,2):
-            y=base+h*(.48*sin(x/109+j*2)+.24*sin(x/39-j)+.25*sin(x/22+2*j)+.09*sin(x/9))-max(0,abs(x-x0)-190)*.12
-            profile.append((x,y+U(-1.8,1.8)))
-            if r.random() < .65:
-                s=U(.6,1.6)
-                ht=U(7,19)*s
-                poly([(x-s*4,y+4),(x,y-ht),(x+s*4,y+4)],col)
-        poly(profile+[(W+2,412),(-2,412)],col)
-    # Folded roofs of the canal settlement
-    for x,y,w,h in [(760,379,35,63),(819,382,47,36),(864,386,67,37),(899,389,20,60),(485,393,48,44),(538,383,29,20)]:
-        c="173e4b"
-        y-=4
-        poly([(x-w/2,y),(x-w/2,y-h),(x+w/2,y-h),(x+w/2,y)],c)
-        poly([(x-w*.87,y-h+6),(x-w*.32,y-h-w*.12),(x,y-h-w*.64),(x+w*.32,y-h-w*.12),(x+w*.87,y-h+6)],c)
-        line([(x,y-h-w*.5),(x,y-h-w*.89)],c,1.7)
-        for k in range(3):
-            oval(x+(k-1)*w*.26,y-h+11,1.2,3,rgb("ffe196",U(65,200)))
-    # Water and broken metallic reflections
-    water=gradient(Y+haze*.35,[(395,"4d9393"),(487,"1e586c"),(660,"07253a")])
-    water+=np.exp(-((X-x0)/(45+(Y-396)*.66))**2)[:,:,None]*np.array([116,68,11])
-    pen.bitmap((0,0),Image.fromarray(((Y+X*0>=405)*255).astype("uint8")),fill=(22,74,91))
-    im.paste(Image.fromarray(np.clip(water[round(405*S):],0,255).astype(np.uint8)),(0,round(405*S)))
-    for i in range(1700):
-        x=U(0,W)
-        y=405+U(0,1)**1.6*315
-        f=(y-400)/320
-        w=U(4,36)*(1+f)
-        col=C(["0b354b","061f32","72bbb5"])
-        if abs(x-x0)<U(18,50+f*215):
-            col=C(["ffe799","ffba67","fff8ba"])
-        leaf(x,y,0,w,U(.35,.8)+f,rgb(col,U(26,166)))
+    night_sky(x0,y0,rad,haze)
+    for j,(height,base,col) in enumerate([(62,349,"759e99"),(39,363,"487a80"),
+                                          (32,387,"286076"),(16,402,"163e53")]):
+        wooded_ridge(x0,j,col,base,height)
+        if j<3:
+            for i in range(68):
+                x=U(0,W)
+                y=base+U(7,18)
+                leaf(x,y,-.015,U(66,238),U(.3,4.5),rgb("dbe4be",U(9,33)),U(-5,4))
+    district()
     for side,offset in [(1,0),(-1,W)]:
-        for j,(length,y,col) in enumerate([(440,418,"10364a"),(352,460,"0c273d"),(235,519,"091f33")]):
-            pts=[]
-            for a in range(length):
-                x=offset+side*a
-                dy=sin(a/39)*4+sin(a/15)*2+(a-length)*.1
-                pts.append((x,y+dy))
-                if r.random()<.22:
-                    leaf(x,y+dy+2,U(-2,-1.1),U(4,23),U(.6,3),col)
-            poly(pts+[(offset+length*side-50,y+5),(offset,y+23)],col)
-            for k in range(25):
-                x=offset+side*U(0,length)
-                line([(x,y+U(1,18)),(x+U(-40,40),y+U(1,14))],rgb(col,89))
-            if j==1:
-                willow(offset+side*110,y-20,340,col)
-                willow(offset+side*234,y-10,189,col)
-    for i in range(135):
-        x,y=U(0,W),U(478,720)
-        if abs(x-650)<340 and r.random()<.7:continue
-        w=U(12,53)
+        willow(offset+side*97,433,307 if side==1 else 343)
+        willow(offset+side*215,437,192 if side==1 else 177)
+    canal(x0,horizon)
+    for side in [-1,1]:
+        for l,y,col in [(414,413,"14394b"),(330,445,"0a283c"),(214,494,"092136")]:
+            mudflat(side,l,y,col)
+    for i in range(123):
+        x,y=U(0,W),U(475,720)
+        if abs(x-650)<365 and y<603: continue
+        if abs(x-650)<356 and r.random()<.8:continue
+        w=U(9,43)
         ang=U(0,pi*2)
         col=C(["082940","0f3844","134654"])
         poly([(x,y)]+[(x+cos(a/10+ang)*w,y+sin(a/10+ang)*w*.16) for a in range(59)],col)
         line([(x-w*.77,y-w*.1),(x-w*.42,y-w*.16),(x+w*.21,y-w*.16)],"407679",.85)
-    # Overhanging boughs, drooping fronds and russet buds
     for sign,xx in [(1,0),(-1,W)]:
         for i in range(3):
             x,y=xx+U(-30,30),U(-40,50)
@@ -230,10 +479,11 @@ def marsh(title):
         shade=shade*(1-.72*np.exp(-(((X-260)/365)**4+((Y-349)/415)**4)))
     else:
         shade=shade*(1-.32*np.exp(-((Y-538)/95)**2))
-    publish("dusk" if title else "arena",1.05,shade)
+    publish("dusk" if title else "arena",1.0,shade)
 
 
 def foreground():
+    seed(572)
     start(1280,720,1.5)
     layer()
     for side,x0 in [(1,0),(-1,W)]:
@@ -265,6 +515,7 @@ def foreground():
 
 
 def fieldplate(idx):
+    seed(458+idx)
     start(220,310,3)
     c1,c2,c3=[("6e9a88","d7da9a","395d4c"),("6889a1","dbc8ac","3e526b"),("d69563","f2d292","995541")][idx]
     layer(gradient(Y+grain(14)*1.65,[(0,c1),(180,c2),(245,"fff0c3")])+X[:,:,None]*0)
@@ -294,7 +545,6 @@ def fieldplate(idx):
 
 
 if __name__=="__main__":
-    r.seed(3353)
     marsh(True)
     marsh(False)
     foreground()
