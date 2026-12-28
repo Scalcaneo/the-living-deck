@@ -1,4 +1,4 @@
-extends "res://ui/pen.gd"
+extends "res://ui/journal.gd"
 
 var cards = []
 var hud
@@ -31,7 +31,12 @@ func _draw():
 	if h.book=="cover":
 		title()
 	else:
-		center(640,360,h.book+"  "+s.phase,48,IVORY,serif)
+		if h.book=="intro":
+			prologue()
+		elif s.phase in ["plan","route","torn"]:
+			migration()
+		elif s.phase=="camp":
+			camp()
 
 func title():
 	var x = 290

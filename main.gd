@@ -51,8 +51,8 @@ func _ready():
 		saved = archive.read_slot("journey")
 		drill = archive.read_slot("practice")
 	keys.apply(prefs.map)
-	if ResourceLoader.exists("res://sound/foley.gd"):
-		audio = load("res://sound/foley.gd").new()
+	if not sandbox and DisplayServer.get_name() != "headless":
+		audio = preload("res://sound/foley.gd").new()
 		add_child(audio)
 	apply_options()
 	cover()
@@ -75,7 +75,7 @@ func cover():
 func _notification(what):
 	if what == NOTIFICATION_WM_CLOSE_REQUEST:
 		if book == "cover" or persist():
-			get_tree().quit()
+			shutdown()
 		else:
 			open_menu("pause")
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and is_node_ready() and not sandbox and menu=="":
@@ -240,7 +240,7 @@ func choose_menu(task):
 				cover()
 		"Save and quit","Quit":
 			if persist():
-				get_tree().quit()
+				shutdown()
 
 func reset_input():
 	waiting.clear()
@@ -277,7 +277,11 @@ func _physics_process(_delta):
 		if Input.is_action_just_pressed(action):
 			edge[action] = true
 	if mouse_action!="":
-		if mouse_action.begins_with("select"):
+		if mouse_action.begins_with("learn"):
+			preview = int(mouse_action.right(1))
+			game.choose(s.selected,["base","guard","explore"][preview])
+			cue("turn")
+		elif mouse_action.begins_with("select"):
 			s.selected = int(mouse_action.right(1))
 			preview = -1
 			leaf_tick = 0
@@ -395,7 +399,7 @@ func process_keys(edge:Dictionary):
 			var timing = game.score()
 			if timing.beat==timing.start:
 				cue("open")
-			elif timing.beat in [0,timing.crouch,timing.pins[2]-42]:
+			elif timing.beat in [0,timing.crouch] or (timing.delayed and timing.beat==timing.pins[2]-42):
 				cue("warn")
 		"won","lost":
 			if edge.has("use"):
@@ -416,5 +420,18 @@ func process_keys(edge:Dictionary):
 	if s.phase != was:
 		reset_input()
 		cue("confirm")
-		if s.phase != "duel":
+		if s.phase == "duel":
+			cue("warn")
+		else:
 			persist()
+
+func shutdown():
+	set_physics_process(false)
+	if audio:
+		for player in audio.get_children():
+			player.stop()
+			player.stream = null
+		audio.queue_free()
+		audio = null
+		await get_tree().create_timer(0.12).timeout
+	get_tree().quit()
