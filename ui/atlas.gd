@@ -54,6 +54,7 @@ func _draw():
 	draw_texture_rect(DUSK,SCREEN,false)
 	motes()
 	if h.book=="cover":
+		water(858,529,174,205)
 		title()
 	else:
 		if h.book=="intro":

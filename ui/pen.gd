@@ -99,14 +99,39 @@ func divider(x,y,width,col=GOLD):
 	for d in [-1,1]:
 		lozenge(x+width/2*d,y,3,3,col)
 
+# Reflected light follows short, horizontal strokes of the painted water.
+# The arena keeps these strokes in the channel between the two platforms.
+func water(center_x,top,depth,width):
+	if opts.quiet or opts.contrast: return
+	var t = clock
+	for i in 26:
+		var z = fmod(i*.618,1.0)
+		var wave = t*(1.2+.15*(i%5))+i*2.3
+		var x = center_x+width*(.46+.54*z)*sin(i*3.7)+sin(wave*.72)*9
+		var y = top+depth*z+sin(wave)*1.4
+		var light = .5+.5*sin(wave)
+		var size = (4+11*z)*light
+		line(x-size,y,x+size,y,Color(IVORY,.34*light),1+z)
+		if i%5==0 and light>.62:
+			line(x-3,y+3,x+size*.5,y+3,Color(GOLD,(light-.62)*.5))
+	for i in 3:
+		var q = fmod(t*.21+i*.381,1.0)
+		var p = Vector2(center_x+width*.57*sin(i*4+1),top+depth*(.35+i*.24))
+		draw_set_transform(p,0,Vector2(1,.13))
+		for j in [0,1]:
+			var radius = 6+(18+6*j)*q
+			draw_arc(Vector2.ZERO,radius,.17+PI*j,PI-.26+PI*j,18,
+				Color(IVORY,sin(q*PI)*.32),4,true)
+		draw_set_transform_matrix(Transform2D.IDENTITY)
+
 func motes():
 	for i in 63:
 		var a = i*7.325
-		var x = fposmod(i*347.97+sin(clock*.48+a)*18,1280)
-		var y = fposmod(699+i*115.43-clock*(3+fmod(i,6)),710)
+		var x = fposmod(i*347.97+sin(clock*.48+a)*18+4*cos(a*.41+clock),1280)
+		var y = fposmod(699+i*115.43-clock*(3+fmod(i,6))+4*sin(clock*.68+a),710)
 		var w = 1.3+sin(a+clock*1.3)*.68
 		if i%7==0:
-			glint(x,y,w*3,IVORY)
+			glint(x,y,w*2.5,Color(IVORY,.22+w*.32))
 		else:
 			draw_circle(Vector2(x,y),w*3,Color(GOLD,.07))
 			draw_circle(Vector2(x,y),w,Color(GOLD,w*.4),true,-1,true)

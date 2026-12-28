@@ -59,6 +59,17 @@ func _draw():
 	draw_circle(Vector2(0,-127),20,INK,true,-1,true)
 	ring(0,-127,17,GOLD,1.5)
 	print_track(id,Vector2(0,-127),24,GOLD)
+	if frame<0 and not opts.quiet:
+		# A short glimmer travels along each gilt rule in turn.
+		var k = fposmod(clock*.134+index*.32,1.0)
+		if k>.0001 and k<.31:
+			var f = k/.31
+			var y = lerpf(-129,129,f)
+			var sheen = sin(PI*f)
+			for d in [1,-1]:
+				var x = 100*d
+				line(x,y-14,x,y+14,Color(IVORY,.66*sheen),2)
+				glint(x,y,5.5*sheen,Color(IVORY,.88*sheen))
 	var size = [173,186,186][index]
 	var floor_y = [70,47,64][index]
 	draw_set_transform(Vector2(0,65),0,Vector2(1,.12))
