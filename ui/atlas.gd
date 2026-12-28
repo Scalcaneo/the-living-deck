@@ -1,4 +1,4 @@
-extends "res://ui/journal.gd"
+extends "res://ui/duel.gd"
 
 var cards = []
 var hud
@@ -17,15 +17,27 @@ func _ready():
 func refresh():
 	for card in cards:
 		card.hide()
+		card.z_index=0
+		card.modulate=Color.WHITE
 	if h.book=="cover":
 		cards[0].show_at(1,643,411+4*sin(clock),227,-18+sin(clock)*1.1)
 		cards[1].show_at(2,1083,412+5*cos(clock),227,18+cos(clock)*1.2)
 		cards[2].show_at(0,865,330+6*sin(clock+.8),248,-2+sin(clock)*.7)
+	elif h.book=="game" and s.phase=="duel":
+		for i in 3:
+			var chosen = s.selected==i
+			cards[i].show_at(i,640+108*(i-1),92 if chosen else 77,102 if chosen else 85,(i-1)*9,s.choice[s.ids[i]],chosen)
+			cards[i].z_index = 2 if chosen else 1
+			cards[i].modulate = Color.WHITE if chosen else Color("bcc5c7")
+	hud.z_index = 3
 	queue_redraw()
 	hud.queue_redraw()
 
 func _draw():
 	h.clicks.clear()
+	if h.book=="game" and s.phase in ["duel","lost","won"]:
+		battlefield()
+		return
 	draw_texture_rect(DUSK,SCREEN,false)
 	motes()
 	if h.book=="cover":

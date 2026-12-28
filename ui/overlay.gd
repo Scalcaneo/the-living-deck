@@ -2,6 +2,10 @@ extends "res://ui/pen.gd"
 func _draw():
 	if h.book=="cover":
 		draw_texture_rect(BANK,Rect2(0,220,1280,500),false)
+	if h.book=="game" and s.phase=="duel":
+		fan()
+	elif h.book=="game" and h.fold>0 and s.phase=="plan" and not opts.quiet:
+		unfold()
 	if h.timeline and h.book=="game":
 		debug_draw()
 	if h.menu not in ["","cover"]:
@@ -93,3 +97,35 @@ func menu_page():
 			center(640,y+7,row,22,fg,BOLD)
 	if h.menu!="guide":
 		center(640,top+height-31,"%s   Select       ·       %s   Back" % [key("use"),key("pause")],18,PALE,BOLD,567)
+
+func fan():
+	badge(429,83,key("prev"),IVORY,NIGHT,1)
+	badge(851,83,key("next"),IVORY,NIGHT,1)
+	hit(Rect2(390,41,77,87),"prev")
+	hit(Rect2(814,41,77,87),"next")
+	for i in 3:
+		var x = 640+108*(i-1)
+		var y = 92 if s.selected==i else 77
+		hit(Rect2(x-46,y-61,92,122),"select"+str(i))
+		if s.pinned==i:
+			draw_line(Vector2(x-14,y-2),Vector2(x+18,y-48),NIGHT,9,true)
+			line(x-14,y-2,x+18,y-48,IVORY,4)
+			draw_circle(Vector2(x+18,y-48),19,NIGHT,true,-1,true)
+			draw_circle(Vector2(x+18,y-48),16,RED,true,-1,true)
+			draw_circle(Vector2(x+12,y-54),5,IVORY,true,-1,true)
+			slab(Rect2(x-56,y-2,112,33),Color("973544"),CORAL,5)
+			center(x,y+21,"Pin  %.1fs"%(s.pin_left/60.0),18,Color.WHITE,BOLD,100)
+		elif s.cd[i]>0:
+			slab(Rect2(x-34,y-20,68,35),NIGHT,GOLD)
+			center(x,y+5,"%.1fs"%(s.cd[i]/60.0),19,IVORY,BOLD,58)
+		if s.selected==i:
+			lozenge(x,y+81,5,5,IVORY)
+
+func unfold():
+	var k = 1-h.fold/23.0
+	var x = 1280*(1-smoothstep(.0,1.0,k))
+	var width = 4+56*sin(PI*k)
+	draw_rect(Rect2(0,0,x,720),Color("eedeb3"))
+	cut([Vector2(x,0),Vector2(x+width,0),Vector2(x,720),Vector2(x-width*.4,720)],Color("cfac76"))
+	line(x,0,x-width*.4,720,IVORY,3+sin(PI*k)*11)
+	actors.lio(self,Vector2(600+350*k,493-345*sin(PI*k)),129,clock,"rise" if k<.5 else "fall",1,0,fmod(k*2,1))
