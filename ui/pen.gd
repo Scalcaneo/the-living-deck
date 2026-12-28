@@ -28,7 +28,7 @@ var opts:
 var page_time:float:
 	get: return maxf(0.0,h.leaf_tick-h.motion.time_back)
 var world_time:float:
-	get: return maxf(0.0,s.t-h.motion.time_back)
+	get: return maxf(0.0,s.t-h.motion.time_back) if s.phase in ["duel","route"] else float(s.t)
 var clock:float:
 	get: return maxf(0.0,h.elapsed-h.motion.time_back)/60.0 if not opts.quiet else 0.0
 var beasts = preload("res://art/animals.gd").new()

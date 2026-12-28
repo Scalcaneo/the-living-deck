@@ -19,6 +19,7 @@ func battlefield():
 	if opts.contrast:
 		draw_rect(SCREEN,Color("00152880"))
 	else:
+		water(606,411,52,178)
 		motes()
 	stage()
 	director()
@@ -33,22 +34,38 @@ func battlefield():
 		outcome()
 
 func stage():
-	for x in [240,840]:
-		# Folded, bone-white paper atop the blue waterline.
-		cut([Vector2(x,528),Vector2(x+200,528),Vector2(x+175,554),Vector2(x+29,554)],Color("bf9d63"))
-		for i in 4:
-			cut([Vector2(x+50*i,528),Vector2(x+50*i+50,528),Vector2(x+50*i+27,554)],Color("e1cd93"))
-		line(x,532,x+200,532,NIGHT,3)
-		line(x,527,x+200,527,IVORY,5)
-		for j in range(2):
-			line(x+35+j*131,557,x+77+j*74,562,Color(GOLD,.45),2)
+	for x in [340,940]:
+		# One folded signature at each ledge. Keep its top edge at y=528.
+		var base = [Vector2(x-100,528),Vector2(x+100,528),
+			Vector2(x+72,553),Vector2(x+8,553),Vector2(x,559),
+			Vector2(x-8,553),Vector2(x-72,553)]
+		cut(base,Color("b78153"))
+		for d in [-1,1]:
+			cut([Vector2(x+d*98,528),Vector2(x+d*68,550),Vector2(x,542),
+				Vector2(x,528)],Color("e3c585"))
+			cut([Vector2(x+d*98,528),Vector2(x+d*68,550),
+				Vector2(x+d*51,528)],Color("f9e4ad"))
+			line(x+d*70,549,x+d*47,530,Color("aa764a"),1.4)
+			for dy in [0,4]:
+				line(x+d*57,535+dy,x+d*9,535+dy,Color("a47850"))
+			line(x+d*23,558,x+d*63,558,Color(INK,.42),2)
+		path(base,NIGHT,2.5)
+		lozenge(x,543,14,13,INK)
+		lozenge(x,543,9,8,GOLD)
+		lozenge(x,543,5,5,Color("ad5842"))
+		line(x-100,532,x+100,532,NIGHT,3)
+		line(x-100,527,x+100,527,IVORY,5)
 	draw_rect(Rect2(0,620,1280,100),NIGHT)
-	for i in range(65):
-		var x = 20*i
-		var w = x if i%2 else x-8
-		cut([Vector2(x-20,620),Vector2(x+18,620),Vector2(w,631+i%4*2)],Color("547575"))
-	line(0,621,1280,621,GOLD,4)
-	line(0,625,1280,625,IVORY,2)
+	draw_rect(Rect2(0,622,1280,9),Color("ad805a"))
+	line(0,621,1280,621,IVORY,4)
+	line(0,626,1280,626,GOLD,2)
+	line(0,632,1280,632,Color("845338"),2)
+	for i in 16:
+		var x = 40+i*80
+		line(x-24,629,x+7,629,Color("ead09e"))
+		for d in [-1,1]:
+			line(x+16+d*6,624,x+16-d*6,632,NIGHT,3)
+			line(x+17+d*6,624,x+17-d*6,632,Color("77b4a7"),1.6)
 	for d in [1,-1]:
 		var pos = Vector2(10 if d>0 else 1270,622)
 		for i in 7:
@@ -181,7 +198,12 @@ func projectile(shot):
 			lozenge(x+22,604,6,11,GOLD)
 			line(x+22,620,x+79,620,CUE,4)
 		"mark":
-			draw_line(point-dir*22,point,Color(IVORY,.7),3,true)
+			draw_line(point-dir*25,point,Color(IVORY,.7),3,true)
+			if not opts.quiet:
+				for j in 3:
+					var tail = point-dir*(21+7*j)
+					tail.y += sin(world_time*.31+j*1.64)*3
+					draw_circle(tail,2.3-.5*j,Color(IVORY,.63-j*.15),true,-1,true)
 			draw_circle(point,7,IVORY,true,-1,true)
 			draw_circle(point,4.8,NIGHT,true,-1,true)
 		_:
@@ -286,11 +308,32 @@ func effects():
 					draw_arc(p-Vector2(0,34),22+d*4,PI,PI*2,22,Color(SPARK,1-d*.1),2,true)
 
 func heart(x,y,live):
-	var col = Color("f87b68") if live else Color("294357")
+	var col = Color("ff806a") if live else Color("294357")
+	var shadow = Color("b04248") if live else Color("1c3145")
 	for d in [-1,1]:
-		draw_circle(Vector2(x+d*8,y-6),10,col,true,-1,true)
-	cut([Vector2(x-17,y-1),Vector2(x+17,y-1),Vector2(x,y+18)],col)
-	if live: line(x-12,y-6,x-7,y-10,IVORY,2.3)
+		draw_circle(Vector2(x+d*8,y-6),10.7,shadow,true,-1,true)
+	for d in [-1,1]:
+		draw_circle(Vector2(x+d*8,y-7),10,col,true,-1,true)
+	cut([Vector2(x-17,y-1),Vector2(x+17,y-1),Vector2(x,y+19)],shadow)
+	cut([Vector2(x-17,y-3),Vector2(x+17,y-3),Vector2(x,y+15)],col)
+	if live:
+		line(x-13,y-7,x-8,y-12,IVORY,2.6)
+		line(x+13,y,x+4,y+10,Color("d55550"),2)
+
+func plates():
+	var x = 903
+	slab(Rect2(x-5,76,338,23),NIGHT,Color("c8a470"),5)
+	for i in 15:
+		var filled = i<s.hp
+		var shade = Color("bb5050") if filled else Color("243f4c")
+		var u = x+i*22
+		draw_rect(Rect2(u,80,20,15),shade)
+		cut([Vector2(u,80),Vector2(u+20,80),Vector2(u+15,91),Vector2(u,94)],
+			CUE if filled else Color("314e5c"))
+		if filled: line(u+1,81,u+17,81,Color("ffb690"),1.4)
+	# The eighth broken plate changes the volley at the next breath.
+	lozenge(x+153,87,7,13,NIGHT)
+	lozenge(x+153,87,4,8,GOLD if s.hp>7 else MINT)
 
 func status():
 	draw_rect(Rect2(0,640,1280,80),NIGHT)
@@ -310,8 +353,7 @@ func status():
 				txt(42,line_y,what,21,MINT,BOLD,304)
 				line_y += 28
 	txt(1234,55,"Director Orra",41,IVORY,serif,350,2)
-	for i in 15:
-		draw_rect(Rect2(1231-(15-i)*22,81,20,14),CUE if i<s.hp else Color("314e5c"))
+	plates()
 	var t = timing.beat
 	var cue = "Plate closed"
 	var col = PALE
