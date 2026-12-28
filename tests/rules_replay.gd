@@ -1,0 +1,103 @@
+extends SceneTree
+## Render clocks are modeled as integer accumulator increments, independent of wall time.
+const Game := preload("res://rules/game.gd")
+var recording: Dictionary
+var failures := 0
+var checks := 0
+
+
+func verify(ok: bool, label: String) -> void:
+	checks += 1
+	if not ok:
+		failures += 1
+		push_error(label)
+
+
+func _init() -> void:
+	recording = JSON.parse_string(FileAccess.get_file_as_string("res://tests/charcoal.json"))
+	var baseline := replay(60, 100, false)
+	for key in recording.result:
+		var actual: Variant = baseline.t if key == "ticks" else baseline[key]
+		verify(actual == recording.result[key], "charcoal result: %s" % key)
+	for fps in [30, 60, 120]:
+		for speed in [100, 75]:
+			verify(replay(fps, speed, true) == baseline, "divergent replay %d fps at %d%%" % [fps, speed])
+	passive_strategies()
+	practice()
+	print("Replay checks: %d passed, %d failed" % [checks - failures, failures])
+	quit(int(failures > 0))
+
+
+func inputs(t: int) -> Dictionary:
+	var buttons := {}
+	for action in recording.inputs:
+		if t >= action[1] and t < action[2]:
+			buttons[action[0]] = true
+	return buttons
+
+
+func replay(fps: int, speed: int, interrupt: bool) -> Dictionary:
+	var game := Game.new()
+	game.reset(false, int(recording.seed))
+	for index in 3:
+		game.place(index, int(recording.stops[index]))
+	game.start_route()
+	game.finish_route()
+	game.start_duel()
+	var time := 0
+	var pause_frames := 0
+	var restored := 0
+	while game.s.phase == "duel" and game.s.t < 1800:
+		if pause_frames > 0:
+			pause_frames -= 1
+			continue
+		time += int(recording.tick_rate) * speed
+		while time >= fps * 100 and game.s.phase == "duel":
+			time -= fps * 100
+			game.tick(inputs(game.s.t))
+			if interrupt and game.s.t in [222, 675, 750, 861]:
+				if game.s.t == 750:
+					verify(game.s.pin_left == 270, "resume exactly halfway through the pin")
+				var snapshot := var_to_bytes(game.s)
+				game = Game.new()
+				game.s = bytes_to_var(snapshot)
+				pause_frames = fps
+				restored += 1
+				break
+	if interrupt:
+		verify(restored == 4, "restore dash, delayed aim, card and jump")
+	return game.s
+
+
+func passive_strategies() -> void:
+	for jump in [true, false]:
+		var game := Game.new()
+		game.start_route()
+		game.finish_route()
+		game.start_duel()
+		for t in 1500:
+			game.tick({"act": true, "jump": jump and t == 0})
+			if game.s.phase != "duel":
+				break
+		verify(game.s.phase == "lost", "standing still with charcoal should lose")
+
+
+func practice() -> void:
+	for phase in [1, 2]:
+		for longer in [false, true]:
+			var game := Game.new()
+			game.s.longer = longer
+			game.practice(phase)
+			verify(game.score().delayed == (phase == 2), "correct opening pattern")
+			for t in 2000:
+				var input := inputs(t)
+				if longer:
+					input.act = true
+					# Move during the second breath and jump over the later crease.
+					input.right = t == 46 or (t >= 780 and t < 823)
+					input.jump = t == 0 or t == 968
+				game.tick(input)
+				if game.s.phase != "duel":
+					break
+			verify(game.s.phase == "won", "charcoal practice %d, longer %s" % [phase, longer])
+			verify(game.s.awards.is_empty(), "practice never grants an award")
