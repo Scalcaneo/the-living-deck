@@ -17,6 +17,10 @@ func _init() -> void:
 	first_duel()
 	movement()
 	boss()
+	routes()
+	responses()
+	borrowing()
+	memory()
 	print("Rules checks: %d passed, %d failed" % [passed, failures])
 	quit(int(failures > 0))
 
@@ -169,3 +173,149 @@ func boss() -> void:
 	for i in 68:
 		lane.tick({"act": true})
 	verify(lane.s.hits == 3 and lane.s.ink == 2, "right ledge lane and third hit ink")
+
+
+func routes() -> void:
+	for a in 6:
+		for b in 6:
+			for c in 6:
+				if a == b or a == c or b == c:
+					continue
+				var game := Game.new()
+				for i in 3:
+					game.place(i, [a, b, c][i])
+				var prediction := game.preview()
+				game.start_route()
+				game.finish_route()
+				var outcome := {"ink": game.s.ink, "stitches": game.s.stitches}
+				verify(game.s.stops == [a, b, c] and prediction == outcome, "plan %s" % [game.s.stops])
+	var skipped := Game.new()
+	skipped.place(2, 0)
+	skipped.start_route()
+	verify(skipped.s.ink == 2, "resolve stop zero at t=0")
+	var stepped := Game.new()
+	stepped.s = skipped.s.duplicate(true)
+	var full := Game.new()
+	full.s = skipped.s.duplicate(true)
+	for i in 1440:
+		full.tick()
+	verify(full.s.ink == 3 and full.s.stop == 0, "resolve stop zero at t=24s")
+	for i in 1440:
+		full.tick()
+	skipped.finish_route()
+	for i in 12:
+		stepped.step_route()
+	verify(full.s == skipped.s and skipped.s == stepped.s and full.s.ink == 3, "identical route and no third arrival")
+	var challenge := Game.new()
+	challenge.reset(true)
+	challenge.start_route()
+	challenge.finish_route()
+	verify(challenge.s.awards.is_empty() and not challenge.choose(0, "guard"), "challenge has no upgrades")
+
+
+func companion(id: String, response: String):
+	var game = duel()
+	game.s.selected = game.s.ids.find(id)
+	game.s.choice[id] = response
+	game.s.mem[id].guard = 0
+	game.s.ink = 5
+	return game
+
+
+func responses() -> void:
+	var game = companion("sedge", "guard")
+	impact(game, "pin")
+	game.tick({"use": true})
+	verify(game.s.barrier == 0 and game.s.hearts == 4 and game.s.vy == -395, "launch barrier consumes one pin")
+	verify(game.s.pending.size() == 1 and game.s.cd[0] == 299, "launch guard and cooldown")
+	game = companion("sedge", "base")
+	game.s.grounded = false
+	game.s.y = 290
+	impact(game, "crease")
+	game.tick({"use": true})
+	verify(game.s.vy == -395 and game.s.pending.size() == 1, "base launch over crease from midair")
+	game = companion("sedge", "explore")
+	game.tick({"use": true, "jump": true})
+	game.tick()
+	verify(game.s.double_jump and game.s.vy == -380, "launch requires fresh press")
+	game.tick({"jump": true})
+	verify(not game.s.double_jump and game.s.vy == -285, "second jump is 300/s")
+	game = companion("purl", "guard")
+	game.s.hearts = 2
+	impact(game, "pin")
+	impact(game, "delayed")
+	game.tick({"use": true})
+	verify(game.s.hearts == 3 and game.s.shots.is_empty() and game.s.pending.size() == 1, "first catch heals once")
+	game = companion("purl", "explore")
+	game.s.x = 470
+	impact(game, "pin")
+	game.tick({"use": true})
+	verify(game.s.shots[0].kind == "return" and game.s.pending.size() == 2, "return and both memories")
+	for i in 25:
+		game.tick()
+	verify(game.s.hp == 14 and game.s.hits == 0, "return damages Orra without earning ink")
+	for guarded in [true, false]:
+		game = companion("knell", "guard" if guarded else "base")
+		impact(game, "crease")
+		impact(game, "pin")
+		game.tick({"use": true})
+		verify(game.s.hearts == (4 if guarded else 3) and not game.s.blocks, "claw capacity")
+	game = companion("knell", "explore")
+	game.tick({"use": true})
+	verify(game.s.x == 342, "72 unit slide")
+	game = companion("knell", "explore")
+	game.s.x = 48
+	game.tick({"left": true, "use": true})
+	verify(game.s.x == 24, "slide stops at wall")
+	game.tick({"next": true, "use": true})
+	verify(game.s.ink == 3 and game.s.cd == [299, 0, 298], "independent cooldowns")
+
+
+func borrowing() -> void:
+	for index in 3:
+		var game = duel()
+		game.s.selected = index
+		for t in 480:
+			game.tick({"left": t < 46, "jump": t == 0, "use": t == 41})
+		verify(game.s.ink == 0 and game.s.pinned == index, "pin selected card")
+		game.s.x = game.s.print_x + 33
+		verify(not game.can_borrow(), "outside print")
+		game.s.x = game.s.print_x + 32
+		verify(game.can_borrow(), "within print")
+		game.tick({"next": true, "use": true})
+		verify(game.s.ink == 0 and game.s.cd[index] == 299 and game.s.borrowed, "borrow overrides selected companion")
+		verify(not game.can_borrow() and game.s.pending.size() == 1, "single-use print and memory")
+		for i in 269:
+			game.tick()
+		var resumed := Game.new()
+		resumed.s = bytes_to_var(var_to_bytes(game.s))
+		for i in 270:
+			game.tick()
+			resumed.tick()
+		verify(resumed.s == game.s and resumed.s.pinned == -1 and resumed.s.t == 1020, "return after reload")
+
+
+func memory() -> void:
+	var game := Game.new()
+	for lap in 2:
+		if lap == 1:
+			game.plan()
+		game.place(2, 2)
+		game.start_route()
+		game.finish_route()
+		for attempt in 2:
+			game.start_duel()
+			verify(game.s.shots.is_empty() and game.s.hearts == 4 and not game.s.invuln, "clean spawn")
+			game.s.x = 160
+			game.s.selected = 2
+			impact(game, "pin")
+			game.tick({"use": true})
+			for i in 2000:
+				game.tick()
+			verify(game.s.phase == "lost", "award even after loss")
+			game.retry()
+			verify(game.s.ink == 3 and game.s.mem.knell == {"explore": lap + 1, "guard": lap + 1}, "no duplicate awards")
+		verify(game.choose(2, "explore") == (lap == 1), "unlock after two separate encounters")
+	verify(game.choose(2, "guard") and game.choose(2, "base") and game.choose(2, "explore"), "free reversal")
+	game.s = bytes_to_var(var_to_bytes(game.s))
+	verify(game.s.choice.knell == "explore" and game.s.mem.knell.explore == 2, "save learned response")
