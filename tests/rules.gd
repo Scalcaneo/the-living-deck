@@ -15,6 +15,7 @@ func verify(condition: bool, name: String) -> void:
 func _init() -> void:
 	route()
 	first_duel()
+	movement()
 	print("Rules checks: %d passed, %d failed" % [passed, failures])
 	quit(int(failures > 0))
 
@@ -63,3 +64,64 @@ func first_duel() -> void:
 	verify(game.s.phase == "lost" and game.s.last_hit != "", "defeat feedback")
 	game.retry()
 	verify(game.s.mem.knell.explore == 1 and game.s.ink == 1, "retry retains memory and route ink")
+
+
+func duel():
+	var game := Game.new()
+	game.start_route()
+	game.finish_route()
+	game.start_duel()
+	return game
+
+
+func movement() -> void:
+	var game = duel()
+	game.tick({"dash": true})
+	for i in 8:
+		game.tick()
+	verify(is_equal_approx(game.s.x, 324.0) and game.s.dash == 0, "dash 9 ticks")
+	for i in 39:
+		game.tick()
+	verify(game.s.dash_cd == 0, "dash cooldown")
+	game = duel()
+	game.tick({"act": true})
+	for i in 24:
+		game.tick({"act": i == 17})
+	verify(game.s.act_cd == 23 and game.s.shots.size() == 2, "100 ms mark buffer")
+	for direction in [-1, 1]:
+		game = duel()
+		for i in 100:
+			game.tick({"left": direction == -1, "right": direction == 1, "jump": i == 20 if direction == -1 else i == 39})
+			if game.s.grounded and game.s.y == 264:
+				break
+		verify(game.s.y == 264 and game.s.grounded, "reach ledge %d with real controller" % direction)
+	for delay in [5, 6]:
+		game = duel()
+		game.s.x = 220
+		game.s.y = 264
+		game.tick({"right": true})
+		for i in range(1, delay):
+			game.tick()
+		game.tick({"jump": true})
+		verify((game.s.vy < 0) == (delay == 5), "90 ms jump grace: %d" % delay)
+	game = duel()
+	game.tick({"jump": true})
+	for i in 43:
+		game.tick({"jump": i == 36})
+	verify(game.s.vy < 0 and not game.s.grounded, "landing jump buffered")
+	game = duel()
+	game.tick({"dash": true})
+	impact(game, "pin")
+	game.tick()
+	verify(game.s.hearts == 3, "dash gives no immunity")
+	for i in 71:
+		impact(game, "pin")
+		game.tick()
+	verify(game.s.hearts == 3, "1.2 seconds of protection")
+	impact(game, "pin")
+	game.tick()
+	verify(game.s.hearts == 2, "protection expires")
+
+
+func impact(game, kind: String) -> void:
+	game.s.shots.append({"kind": kind, "x": game.s.x, "y": game.s.y - 16, "vx": 0, "vy": 0})

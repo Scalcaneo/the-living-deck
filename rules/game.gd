@@ -169,7 +169,7 @@ func _spawn() -> void:
 	s.merge({
 		"t": 0, "events": [], "pending": {}, "shots": [],
 		"x": 270.0, "y": FLOOR_Y, "facing": 1, "vx": 0.0, "vy": 0.0,
-		"grounded": true, "grace": 0, "jump_buf": 0, "dash_buf": 0, "use_buf": 0,
+		"grounded": true, "grace": 0, "jump_buf": 0, "dash_buf": 0, "use_buf": 0, "act_buf": 0,
 		"hearts": HEARTS, "ink": s.route_ink, "hp": 7 if s.practice == 2 else 15,
 		"push": 0, "invuln": 0, "dash": 0, "dash_cd": 0, "hits": 0, "last_hit": "",
 		"act_cd": 0, "cd": [0, 0, 0], "shield": 0, "blocks": 0, "net": 0,
@@ -231,7 +231,7 @@ func _controls(input: Dictionary) -> void:
 		s.selected = (s.selected + 2) % 3
 	if input.get("next", false):
 		s.selected = (s.selected + 1) % 3
-	for button in ["jump", "dash", "use"]:
+	for button in ["jump", "dash", "use", "act"]:
 		if input.get(button, false):
 			s[button + "_buf"] = 7
 	var direction := int(input.get("right", false)) - int(input.get("left", false))
@@ -247,12 +247,13 @@ func _controls(input: Dictionary) -> void:
 	if s.jump_buf and not s.dash:
 		if s.grounded or s.grace:
 			_jump(330)
-		elif s.double_jump and input.get("jump", false):
+		elif s.double_jump:
 			s.double_jump = false
 			_jump(300)
 	if s.use_buf and _use():
 		s.use_buf = 0
-	if input.get("act", false) and not s.act_cd:
+	if s.act_buf and not s.act_cd:
+		s.act_buf = 0
 		s.act_cd = 24
 		_fire("mark", s.x, s.y - 24, s.facing * 240.0, 0)
 
@@ -407,7 +408,7 @@ func _threat(shot: Dictionary, remaining: Array) -> bool:
 
 func _cleanup(timing: Dictionary) -> void:
 	for key in ["invuln", "dash", "dash_cd", "act_cd", "shield", "net", "launch", "barrier",
-				"grace", "jump_buf", "dash_buf", "use_buf"]:
+				"grace", "jump_buf", "dash_buf", "use_buf", "act_buf"]:
 		if s[key] > 0:
 			s[key] -= 1
 	for i in 3:
