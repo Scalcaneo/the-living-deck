@@ -155,6 +155,12 @@ func migration() -> void:
 func slow_inputs() -> void:
 	tap("pause")
 	select("Settings")
+	var effects = host.prefs.effects
+	var habitat = host.prefs.ambience
+	var next_level = posmod(host.prefs.music+10,110)
+	select("music")
+	verify(host.prefs.music==next_level and host.prefs.effects==effects and host.prefs.ambience==habitat,
+		"the music slider is independent")
 	for option in ["slow", "toggle", "contrast", "large", "quiet"]:
 		select(option)
 	await show_screen("settings")
@@ -169,6 +175,7 @@ func slow_inputs() -> void:
 	save_and_return()
 	restart()
 	select("Continue")
+	verify(host.prefs.music==next_level,"restore the music preference")
 	verify(host.prefs.slow and host.prefs.toggle and host.autofire, "restore settings and held charcoal")
 	verify(host.s.t == 3 and host.waiting.has("jump"), "restore queued jump on same tick")
 	host.process_keys({})

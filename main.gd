@@ -9,7 +9,7 @@ const OPTIONS = {
 	"music":"Music", "ambience":"Marsh ambience", "full":"Fullscreen"
 }
 var prefs = {"slow":false,"tells":false,"toggle":false,"contrast":false,"large":false,"quiet":false,
-	"steady":false,"captions":true,"effects":80,"music":60,"ambience":50,"full":false,"map":{}}
+	"steady":false,"captions":true,"effects":40,"music":70,"ambience":30,"full":false,"map":{}}
 var archive = preload("res://archive.gd").new()
 var keys = preload("res://bindings.gd").new()
 var game = Game.new()
