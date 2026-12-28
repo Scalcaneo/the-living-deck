@@ -110,6 +110,15 @@ const CLIPS := {
 }
 
 
+static func _clip_tick(time: float, duration: float, progress: float, loop: bool) -> float:
+	var tick := progress * duration if progress>=0 else time * 60.0
+	# Round before wrapping. A clock a few ulps short of the seam must
+	# sample the first pose, even after hundreds of repeats.
+	if absf(tick - roundf(tick)) < 0.00001:
+		tick = roundf(tick)
+	return fposmod(tick,duration) if progress < 0 and loop else tick
+
+
 static func phase(pose: String, time: float, beat: float, progress: float) -> float:
 	if pose=="reunion":
 		return clampf(beat - 1.0,0.0,15.0)
@@ -117,11 +126,7 @@ static func phase(pose: String, time: float, beat: float, progress: float) -> fl
 	var duration := 0.0
 	for row in clip:
 		duration += row[0]
-	var tick := progress * duration if progress>=0 else time * 60.0
-	if progress < 0 and pose in ["idle","run"]:
-		tick = fposmod(tick,duration)
-	if absf(tick - roundf(tick)) < 0.00001:
-		tick = roundf(tick)
+	var tick := _clip_tick(time,duration,progress,pose in ["idle","run"])
 	for i in clip.size():
 		var span: float = clip[i][0]
 		if tick < span:
@@ -158,7 +163,7 @@ static func run_key(time: float, progress := -1.0) -> Array:
 	# Anchor the sole at contact. The moving foot takes the trajectory in the
 	# key drawing and the planted one travels backwards exactly at ground speed.
 	var key := sample("run",phase("run",time,0,progress))
-	var tick := fposmod(time*60.0,26.0) if progress<0 else progress*26.0
+	var tick := _clip_tick(time,26.0,progress,true)
 	var step := fposmod(tick,13.0)
 	if step >= 3.0 and step <= 10.0:
 		var boot := 5 if tick < 13.0 else 8

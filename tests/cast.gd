@@ -73,6 +73,10 @@ func _verify_lio() -> void:
 		if clip in ["act","dash","run"]:
 			var expected := {"act":24,"dash":9,"run":26}
 			check(tick == expected[clip], "Exposure/controller mismatch " + clip)
+		if clip in ["idle","run"]:
+			for cycle in 1000:
+				var start := cycle * tick / 60.0
+				check(Motion.phase(clip,start,0,-1.0)==0.0,"Late loop reset " + clip)
 
 
 func _verify_curves() -> void:
@@ -95,8 +99,9 @@ func _verify_curves() -> void:
 		var hi := actors.palm(i+1)
 		var wrist := actors.palm(i+0.5)
 		check(wrist.distance_to(lo)<=lo.distance_to(hi),"Wrist drift between draws")
+	var apex := Motion.airborne("fall",0,0)
 	for j in range(1,17):
-		check(is_equal_approx(Motion.airborne("fall",0,0)[j],Motion.CLIPS.rise.back()[j]),"Apex snap")
+		check(is_equal_approx(apex[j],Motion.CLIPS.rise.back()[j]),"Apex snap")
 	for foot in 2:
 		for half_tick in range(6,21):
 			var step := half_tick*0.5
