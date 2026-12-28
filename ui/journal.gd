@@ -141,7 +141,7 @@ func migration():
 			path(bevel(rect.grow(-4),5),Color(GOLD,.52))
 		beasts.draw(self,id,Vector2(876,y+[84,78,71][i]),78,clock,s.choice[id])
 		txt(933,y+40,id.capitalize(),32,IVORY,serif)
-		txt(934,y+69,("Guard   ·   Pin" if s.challenge else "Guard   +2 marks") if p%2 else "Forage   +2 ink",18,GOLD if p%2 else MINT,BOLD,161)
+		txt(934,y+69,("Guard   ·   Pin" if s.challenge or s.mem[id].guard==2 else "Guard   +%d marks"%(2-s.mem[id].guard)) if p%2 else "Forage   +2 ink",18,GOLD if p%2 else MINT,BOLD,161)
 		center(1150,y+58,p,32,IVORY,BOLD)
 		if plan:
 			hit(rect,"select"+str(i))
@@ -225,7 +225,7 @@ func camp():
 				line(l+5,bottom,l+5,floor_y,Color("d49c67"),2)
 		beasts.draw(self,id,anchor,size,clock,"reunion",-1,beat)
 	center(350,570,["She tests my wrist with her whiskers.","One stitch for every empty cocoon.","He presses a little brass key into my hand."][index],26,IVORY,ITALIC,628)
-	center(350,610,"Call a companion on a glowing track to earn Explore.",20,PALE,SANS,632)
+	center(350,610,"This journey uses base actions only." if s.challenge else "Call a companion on a glowing track to earn Explore.",20,PALE,SANS,632)
 	pane(Rect2(687,47,557,565))
 	txt(726,105,"Companion memory" if not s.challenge else "No memory challenge",35,IVORY,serif,362)
 	ink(1141,94,28)
@@ -239,6 +239,8 @@ func camp():
 		var equipped = kind==track
 		slab(box,Color("254954") if j==active else INK,GOLD if j==active else Color("597479"))
 		txt(738,y+35,ABILITIES[index] if j==0 else NAMES[index][j-1],25,IVORY,BOLD,198)
+		if not learned:
+			txt(1190,y+35,"Preview" if j==active else "Locked",17,PALE,BOLD,92,2)
 		if equipped:
 			txt(1179,y+35,"Chosen",18,GOLD,BOLD,77,2)
 			lozenge(1193,y+29,5,6)

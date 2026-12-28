@@ -5,6 +5,7 @@ const SPARK = Color("fff7bb")
 const EYE = Vector2(1060,464)
 var timing:Dictionary
 var age = {}
+var last_borrow = ""
 var feet:Vector2
 
 func battlefield():
@@ -13,6 +14,7 @@ func battlefield():
 	age.clear()
 	for e in s.events.slice(-32):
 		age[e.kind] = s.t-e.tick
+		if e.kind=="borrow": last_borrow = e.id
 	draw_texture_rect(ARENA,SCREEN,false)
 	if opts.contrast:
 		draw_rect(SCREEN,Color("00152880"))
@@ -209,18 +211,25 @@ func tracks():
 	for x in [320,940]:
 		var escaped = free and x==s.print_x*2
 		var id = s.ids[s.pinned if escaped else s.selected]
-		var c = SPARK if escaped else MINT
+		var c = SPARK if escaped else (Color("64928e") if free else MINT)
 		var p = Vector2(x,492)
 		var size = (34 if not escaped else 48)+sin(clock*3)*1.5
 		draw_circle(p,39,Color(c,.14))
 		draw_circle(p,29,Color(NIGHT,.85))
 		ring(x,492,31,c,2)
-		print_track(id,p,size,c)
+		if free and not escaped:
+			ink(x,496,26,c)
+		else:
+			print_track(id,p,size,c)
 		for d in [-1,1]:
 			glint(x+d*41,492,5,c)
 			line(x+d*64,519,x+d*64,529,c,2)
 		line(x-64,526,x+64,526,c,3)
 		if escaped:
+			var phase = 0.5+0.5*sin(clock*3.0)
+			ring(x,492,42+phase*6,Color(SPARK,.86-phase*.4),2)
+			for side in [-1,1]:
+				sprout(p+Vector2(side*34,36),p+Vector2(side*60,-26),GOLD)
 			var dest = Vector2(x,473)
 			var start = Vector2(640+(s.pinned-1)*108,133)
 			if not opts.quiet:
@@ -236,7 +245,10 @@ func tracks():
 				slab(Rect2(x-100,299,200,43),GOLD,IVORY)
 				center(x,327,key("use")+"   Borrow free",21,NIGHT,BOLD,181)
 	for e in s.events.slice(-10):
-		if e.kind=="unpin" and s.t-e.tick<65:
+		if e.kind=="borrow" and s.t-e.tick<67:
+			slab(Rect2(465,188,350,42),NIGHT,MINT)
+			center(640,216,e.id.capitalize()+" answered   ·   No ink spent",21,MINT,BOLD,324)
+		elif e.kind=="unpin" and s.t-e.tick<65:
 			slab(Rect2(481,183,318,42),NIGHT,GOLD)
 			center(640,211,e.id.capitalize()+" is back",22,IVORY,BOLD)
 
@@ -270,6 +282,7 @@ func heart(x,y,live):
 	if live: line(x-12,y-6,x-7,y-10,IVORY,2.3)
 
 func status():
+	draw_rect(Rect2(0,640,1280,80),NIGHT)
 	txt(42,55,"Lio",41,IVORY,serif)
 	for i in 4: heart(130+43*i,42,s.hearts>i)
 	for i in 5: ink(53+i*38,99,32,MINT if i<s.ink else Color("32556a"))
@@ -306,7 +319,7 @@ func status():
 				"hit": caption = e.id+" hit"
 				"dust": caption = "Charcoal scatters"
 				"catch": caption = "Silk catches a pin"
-				"block": caption = "Pin deflected"
+				"block": caption = "Attack blocked"
 				"heal": caption = "Heart restored"
 				"damage": caption = "Porcelain cracks"
 				"pin_card": caption = "Paper tears"
@@ -319,7 +332,7 @@ func status():
 	if s.pinned>=0 and not s.borrowed:
 		call = "Free   ·   "+s.ids[s.pinned].capitalize()+" on the print"
 	elif age.get("borrow",300)<112:
-		call = "Borrowed "+s.ids[s.pinned].capitalize()+"   ·   Free"
+		call = "Borrowed "+last_borrow.capitalize()+"   ·   Free"
 	elif s.pinned==s.selected:
 		call = "Pinned   ·   Cycle cards"
 	elif s.cd[s.selected]:
