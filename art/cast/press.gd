@@ -114,8 +114,8 @@ static func joints(pose: String, time: float, progress: float) -> Dictionary:
 			head += Vector2(8,3) * reach + Vector2(18,29) * release
 			tilt -= 12 * turn + 11 * release
 			wing -= 18 * (1.0 - reach) - 34 * release
-			upper = Vector2(24,-49).lerp(Vector2(-3,-63),reach) + Vector2(5,9) * turn + Vector2(21,19) * release
-			lower = Vector2(-24,-47).lerp(Vector2(-12,-59),reach) + Vector2(-8,2) * turn + Vector2(-3,17) * release
+			upper = Vector2(24,-49).lerp(Vector2(0,-57),reach) + Vector2(1,1) * turn + Vector2(16,22) * release
+			lower = Vector2(-24,-47).lerp(Vector2(-15,-62),reach) + Vector2(-4,5) * turn + Vector2(-11,21) * release
 			fingers = 0.65 - reach * 0.6 + release * 0.35
 	return {"shift": shift, "head": head, "tilt": tilt, "dip": dip, "wing": wing,
 		"lower": lower, "upper": upper, "fingers": fingers, "open": open, "latch": latch,
@@ -134,10 +134,20 @@ func draw(c: CanvasItem, foot: Vector2, size: float, time: float, pose: String, 
 	_wing(mount, j.wing)
 	_legs(body)
 	_heron(mount,j.head,j.tilt,j.jaw,j.latch)
-	_arm(body + Vector2(-12,-79),j.lower,false,j,pose)
+	if not released:
+		_arm(body + Vector2(-12,-79),j.lower,false,j,pose)
 	_coat(body)
 	_director(body + Vector2(-7,-88),j.dip,pose,time)
 	_plate(plate,open,j.latch,released)
+	if released:
+		# The far hand braces the shell while the near hand removes the catch.
+		_arm(body + Vector2(-12,-79),j.lower,false,j,pose)
+		if j.latch >= 1.0:
+			var ring: Vector2 = j.upper + Vector2(-4,-5).lerp(Vector2(-14,-11),open)
+			at(ring,70)
+			_clasp()
+			ink([2,0,12,-7],NAVY,4)
+			ink([2,0,12,-7],BRASS,2.3)
 	_arm(body + Vector2(13,-80),j.upper,true,j,pose)
 	end()
 
@@ -289,11 +299,15 @@ func _plate(center: Vector2, opened: float, latch: float, released: bool) -> voi
 		ink([2,9,11,-1,14,-6],BRASS,1.4)
 		ink([2,13,11,3],NAVY,0.8)
 		dot(9,-9,1.6,BRASS,0.45)
-	if opened < 0.72:
-		at(center,latch * 80)
-		_bolt(0,0,6,MADDER)
-		ink([-8,0,8,0],NAVY,1.8)
-		ink([-7,0,7,0],BRASS,1)
+	if opened < 0.72 and latch < 1:
+		at(center,latch * 70)
+		_clasp()
+
+
+func _clasp() -> void:
+	_bolt(0,0,6,MADDER)
+	ink([-8,0,8,0],NAVY,2.4)
+	ink([-7,0,7,0],BRASS,1.5)
 
 
 func _arm(shoulder: Vector2, hand: Vector2, near: bool, j: Dictionary, pose: String) -> void:
@@ -302,6 +316,8 @@ func _arm(shoulder: Vector2, hand: Vector2, near: bool, j: Dictionary, pose: Str
 		elbow = shoulder.lerp(hand,0.55) + Vector2(9,2)
 	if pose == "defeat" and near:
 		elbow += Vector2(10,-4)
+	if pose == "defeat" and not near:
+		elbow = shoulder.lerp(hand,0.5) + Vector2(-12,-2)
 	var joint := elbow.lerp(hand,0.78)
 	at()
 	taper(shoulder,elbow,13,10,VELVET if near else CLOTH,1.4)
@@ -312,7 +328,11 @@ func _arm(shoulder: Vector2, hand: Vector2, near: bool, j: Dictionary, pose: Str
 	cut([-11,0,-5,-8,4,-10,11,-4,16,5,8,3,8,10,1,4,-4,5],ENAMEL if near else STEEL,1.3)
 	_bolt(1,-2,4.8)
 	var tilt := 0.0
-	if pose in ["crease","slam"]:
+	if pose == "defeat" and not near:
+		tilt = 180
+	elif pose == "defeat" and j.latch > 0:
+		tilt = 48 * j.latch
+	elif pose in ["crease","slam"]:
 		tilt = -32 if pose == "crease" else 0
 	elif hand.x > 0:
 		tilt = 65.0
