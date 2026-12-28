@@ -6,10 +6,10 @@ const OPTIONS = {
 	"slow":"Game speed", "tells":"Longer tells next duel", "toggle":"Charcoal",
 	"contrast":"High contrast", "large":"Large labels", "quiet":"Reduced motion",
 	"steady":"No flashes", "captions":"Sound captions", "effects":"Effects",
-	"ambience":"Marsh ambience", "full":"Fullscreen"
+	"music":"Music", "ambience":"Marsh ambience", "full":"Fullscreen"
 }
 var prefs = {"slow":false,"tells":false,"toggle":false,"contrast":false,"large":false,"quiet":false,
-	"steady":false,"captions":true,"effects":80,"ambience":50,"full":false,"map":{}}
+	"steady":false,"captions":true,"effects":80,"music":60,"ambience":50,"full":false,"map":{}}
 var archive = preload("res://archive.gd").new()
 var keys = preload("res://bindings.gd").new()
 var game = Game.new()
@@ -35,6 +35,7 @@ var fold = 0
 var last_serial = 0
 var ui
 var audio
+var music
 var clicks = []
 var mouse_action = ""
 var ignore_input = 0
@@ -55,6 +56,8 @@ func _ready():
 	if (not sandbox or "--record" in OS.get_cmdline_user_args()) and DisplayServer.get_name() != "headless":
 		audio = preload("res://sound/foley.gd").new()
 		add_child(audio)
+		music = preload("res://sound/music.gd").new()
+		add_child(music)
 	apply_options()
 	cover()
 	ui = preload("res://ui/atlas.gd").new()
@@ -113,6 +116,7 @@ func resume(slot):
 func cue(kind,id=""):
 	if audio:
 		audio.cue(kind,id)
+		music.accent(kind)
 
 func apply_options():
 	if audio:
@@ -167,7 +171,7 @@ func close_menu():
 	cue("cancel")
 
 func adjust(name, direction):
-	if name in ["effects","ambience"]:
+	if name in ["effects","ambience","music"]:
 		prefs[name] = posmod(prefs[name]+10*direction,110)
 	else:
 		prefs[name] = not prefs[name]
@@ -433,10 +437,12 @@ func shutdown():
 	set_physics_process(false)
 	set_process_input(false)
 	if audio:
-		for player in audio.get_children():
+		for player in audio.get_children()+music.get_children():
 			player.stop()
 			player.stream = null
 		audio.queue_free()
+		music.queue_free()
+		music = null
 		audio = null
 		# Retire queued players before timing the audio server's final mix.
 		# A long final render can otherwise consume the timer in this frame.

@@ -2,8 +2,10 @@ THE LIVING DECK  /  THE FOLDING MARSH
 Independent prototype, 2026
 Original project direction and creative brief supplied by the project owner.
 Game code, tools, cast performances, procedural landscapes and synthesized foley
-were authored with OpenAI Codex assistance. No external game art, recordings
-or background music are included. Original project rights remain reserved.
+were authored with OpenAI Codex assistance. The original chamber score
+was generated with OpenAI Sound, arranged, looped and mastered locally.
+No audio, artwork or characters were taken from other games.
+Original project rights remain reserved.
 
 Godot 4.5.1 stable, MIT. See GodotMIT.txt and GodotThirdParty.txt.
 Cormorant Garamond, EB Garamond Italic and Alegreya Sans, SIL OFL 1.1.

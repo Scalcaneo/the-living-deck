@@ -46,7 +46,7 @@ func menu_page():
 		"settings":"Use left and right to adjust. Back saves your settings.",
 		"pause":"Your place is held."
 	}
-	var step = 36 if h.menu in ["settings","controls"] else 47
+	var step = 33 if h.menu in ["settings","controls"] else 47
 	var height = 210+rows.size()*step if h.menu!="guide" else 590
 	var top = 360-height*.5
 	pane(Rect2(302,top,676,height))
@@ -82,7 +82,7 @@ func menu_page():
 			match row:
 				"slow": label = "75%" if value else "100%"
 				"toggle": label = "Toggle" if value else "Hold"
-				"effects","ambience": label = str(value)+"%"
+				"effects","ambience","music": label = str(value)+"%"
 				_: label = "On" if value else "Off"
 			txt(365,y+7,h.OPTIONS[row],21,fg,BOLD,365)
 			center(820,y+7,"<   "+label+"   >",20,fg,BOLD,174)
