@@ -73,7 +73,9 @@ def test_windows(exe):
                  "replay.log", player=True)
     if "PASS • desktop replay" not in output:
         raise SystemExit("Windows replay did not reach the victory check.")
-    print("Passed Windows startup and mid-pin save, restore and victory replay.")
+    if "PASS • eleven scene cues" not in output:
+        raise SystemExit("Windows replay did not reach every music cue.")
+    print("Passed Windows startup, mid-pin save, restore, victory and all eleven music cues.")
 
 
 def package(test):
@@ -85,6 +87,9 @@ def package(test):
     (BUILD / ".gdignore").touch()
     run([editor, "--headless", "--import"], "import.log")
     run([editor, "--headless", "--export-release", "Windows"], "export.log")
+    if os.name != "nt":
+        # WSL interop needs an executable file even for the unpackaged player.
+        (BUILD / "windows" / (GAME + ".exe")).chmod(0o755)
     # Stage the actual distributable. A broken export must leave the previous ZIP intact.
     with tempfile.TemporaryDirectory(dir=WORK) as directory:
         staging = Path(directory)
