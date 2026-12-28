@@ -26,6 +26,7 @@ func print_at(c: CanvasItem, id: String, center: Vector2, size: float, color: Co
 	c.draw_set_transform_matrix(Transform2D.IDENTITY)
 
 var _species := {
+	"purl":preload("res://art/fauna/purl.gd").new(),
 	"sedge":preload("res://art/fauna/sedge.gd").new(),
 }
 
