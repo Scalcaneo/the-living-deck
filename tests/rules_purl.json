@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "tick_rate": 60,
+  "seed": 1509,
+  "selected": 1,
+  "stops": [1, 3, 5],
+  "inputs": [
+    ["act", 0, 780],
+    ["jump", 0, 1],
+    ["left", 0, 46],
+    ["right", 46, 47],
+    ["dash", 218, 219],
+    ["right", 480, 585],
+    ["jump", 550, 551],
+    ["use", 615, 616],
+    ["jump", 705, 706],
+    ["left", 1060, 1188],
+    ["jump", 1164, 1165],
+    ["act", 1171, 1528],
+    ["right", 1188, 1189],
+    ["use", 1370, 1371]
+  ],
+  "events": [
+    ["pin_card", 480, "purl"],
+    ["borrow", 615, "purl"],
+    ["catch", 627, "purl"],
+    ["unpin", 1020, "purl"],
+    ["use", 1370, "purl"]
+  ],
+  "result": { "phase": "won", "ticks": 1528, "hearts": 4, "hits": 15, "borrowed": true }
+}

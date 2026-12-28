@@ -14,18 +14,29 @@ func verify(ok: bool, label: String) -> void:
 
 
 func _init() -> void:
-	recording = JSON.parse_string(FileAccess.get_file_as_string("res://tests/charcoal.json"))
+	check_recording("rules_purl")
+	check_recording("charcoal")
+	passive_strategies()
+	practice()
+	placements()
+	print("Replay checks: %d passed, %d failed" % [checks - failures, failures])
+	quit(int(failures > 0))
+
+
+func check_recording(name: String) -> void:
+	recording = JSON.parse_string(FileAccess.get_file_as_string("res://tests/%s.json" % name))
 	var baseline := replay(60, 100, false)
 	for key in recording.result:
 		var actual: Variant = baseline.t if key == "ticks" else baseline[key]
-		verify(actual == recording.result[key], "charcoal result: %s" % key)
+		verify(actual == recording.result[key], "%s result: %s" % [name, key])
+	var events := []
+	for item in baseline.events:
+		events.append([item.kind, item.tick, item.id])
+	for expected in recording.get("events", []):
+		verify([expected[0], int(expected[1]), expected[2]] in events, str(expected))
 	for fps in [30, 60, 120]:
 		for speed in [100, 75]:
 			verify(replay(fps, speed, true) == baseline, "divergent replay %d fps at %d%%" % [fps, speed])
-	passive_strategies()
-	practice()
-	print("Replay checks: %d passed, %d failed" % [checks - failures, failures])
-	quit(int(failures > 0))
 
 
 func inputs(t: int) -> Dictionary:
@@ -39,6 +50,7 @@ func inputs(t: int) -> Dictionary:
 func replay(fps: int, speed: int, interrupt: bool) -> Dictionary:
 	var game := Game.new()
 	game.reset(false, int(recording.seed))
+	game.s.selected = int(recording.get("selected", 0))
 	for index in 3:
 		game.place(index, int(recording.stops[index]))
 	game.start_route()
@@ -101,3 +113,30 @@ func practice() -> void:
 					break
 			verify(game.s.phase == "won", "charcoal practice %d, longer %s" % [phase, longer])
 			verify(game.s.awards.is_empty(), "practice never grants an award")
+
+
+func placements() -> void:
+	# Check that every surviving itinerary remains winnable even without memories.
+	var path := []
+	for t in int(recording.result.ticks):
+		path.append(inputs(t))
+	var tested := 0
+	for a in 6:
+		for b in 6:
+			for c in 6:
+				if a == b or a == c or b == c:
+					continue
+				var game := Game.new()
+				game.reset(true, tested)
+				game.s.stops = [a, b, c]
+				game.s.selected = tested % 3
+				game.start_route()
+				game.finish_route()
+				if game.s.phase == "torn":
+					continue
+				game.start_duel()
+				for input in path:
+					game.tick(input)
+				verify(game.s.phase == "won" and game.s.hearts == 4, "no-memory route %s" % [game.s.stops])
+				tested += 1
+	verify(tested == 60, "60 distinct successful placements")
