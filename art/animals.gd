@@ -24,3 +24,16 @@ func print_at(c: CanvasItem, id: String, center: Vector2, size: float, color: Co
 				_pen.p([15,30,59,22,93,46,54,44,27,58],color,0)
 				_pen.p([10,58,47,63,61,83,20,81],color,0)
 	c.draw_set_transform_matrix(Transform2D.IDENTITY)
+
+var _species := {
+	"sedge":preload("res://art/fauna/sedge.gd").new(),
+}
+
+func draw(c: CanvasItem, id: String, foot: Vector2, size: float, time: float, pose: String = "idle", face: int = 1, beat: int = 0) -> void:
+	if not _species.has(id):
+		print_at(c, id, foot - Vector2(0, size * 0.5), size, Color("#56a894"))
+		return
+	var animal = _species[id]
+	animal.start(c, foot, size, time, pose, face, beat)
+	animal.paint()
+	c.draw_set_transform_matrix(Transform2D.IDENTITY)
