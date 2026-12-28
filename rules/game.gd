@@ -168,14 +168,14 @@ func practice(phase := 1) -> void:
 func _spawn() -> void:
 	s.merge({
 		"t": 0, "events": [], "pending": {}, "shots": [],
-		"x": 160.0, "y": FLOOR_Y, "facing": 1, "vx": 0.0, "vy": 0.0,
+		"x": 270.0, "y": FLOOR_Y, "facing": 1, "vx": 0.0, "vy": 0.0,
 		"grounded": true, "grace": 0, "jump_buf": 0, "dash_buf": 0, "use_buf": 0,
 		"hearts": HEARTS, "ink": s.route_ink, "hp": 7 if s.practice == 2 else 15,
-		"invuln": 0, "dash": 0, "dash_cd": 0, "hits": 0, "last_hit": "",
+		"push": 0, "invuln": 0, "dash": 0, "dash_cd": 0, "hits": 0, "last_hit": "",
 		"act_cd": 0, "cd": [0, 0, 0], "shield": 0, "blocks": 0, "net": 0,
 		"launch": 0, "double_jump": false, "healed": false,
 		"barrier": 0, "bx": 0.0, "by": 0.0, "delayed": s.practice == 2,
-		"target": Vector2(160, FLOOR_Y - 16), "pin_at": -1, "pinned": -1,
+		"target": Vector2(270, FLOOR_Y - 16), "pin_at": -1, "pinned": -1,
 		"pin_left": 0, "borrowed": false, "print_x": -1
 	}, true)
 
@@ -267,6 +267,10 @@ func _jump(speed: float) -> void:
 
 
 func _motion() -> void:
+	# A pin can push Lio off a perch. Movement still steers and a dash can recover.
+	if s.push and not s.dash:
+		s.vx += 33.0 * HZ / 78.0 * s.push
+		s.push -= signi(s.push)
 	s.x = clampf(s.x + s.vx / HZ, 24, 616)
 	var floor_y := FLOOR_Y
 	if s.y <= LEDGE_Y and ((s.x >= 120 and s.x <= 220) or (s.x >= 420 and s.x <= 520)):
@@ -394,6 +398,8 @@ func _threat(shot: Dictionary, remaining: Array) -> bool:
 	elif s.invuln == 0:
 		s.hearts -= 1
 		s.invuln = 72
+		if shot.kind != "crease":
+			s.push = -12 if shot.vx <= 0 else 12
 		s.last_hit = CAUSES[shot.kind]
 		_event("hit", s.last_hit)
 	return true

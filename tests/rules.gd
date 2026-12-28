@@ -48,10 +48,12 @@ func first_duel() -> void:
 	verify(game.choose(2, "guard"), "stack claws")
 	game.s.selected = 2
 	game.start_duel()
+	for i in 46:
+		game.tick({"left": true, "jump": i == 0})
 	game.tick({"use": true})
 	verify(game.s.shield and game.s.blocks == 2 and game.s.ink == 0, "Knell")
-	for i in 479:
-		game.tick({"jump": i == 362})
+	for i in 433:
+		game.tick()
 	verify(game.s.pinned == 2 and game.s.pin_left == 540, "card pinned")
 	for i in 540:
 		game.tick()
