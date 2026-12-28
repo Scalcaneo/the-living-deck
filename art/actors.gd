@@ -1,11 +1,19 @@
 extends "res://art/cast/ink.gd"
 ## Original jointed paper actors. No drawing triggers or delays a rule.
 
+const Press := preload("res://art/cast/press.gd")
 const Motion := preload("res://art/cast/lio_keys.gd")
 const OCHRE := Color("f4bd54")
 const COPPER := Color("d8834a")
 const SKIN := Color("edaa69")
 const SHADE := Color("b45b40")
+
+
+var _director := Press.new()
+
+
+func orra(c: CanvasItem, foot: Vector2, size: float, time: float, pose := "idle", progress := 0.0) -> void:
+	_director.draw(c,foot,size,time,pose,progress)
 
 
 func palm(beat: int) -> Vector2:
