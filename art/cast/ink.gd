@@ -62,9 +62,8 @@ func path(coords: Array) -> PackedVector2Array:
 func cut(coords: Array, color: Color, width := 0.0, border := NAVY) -> void:
 	var pts := path(coords)
 	canvas.draw_colored_polygon(pts, color)
-	if width > 0.0:
-		pts.append(pts[0])
-		canvas.draw_polyline(pts, border, width * zoom, true)
+	pts.append(pts[0])
+	canvas.draw_polyline(pts, border if width > 0 else color, width * zoom if width > 0 else .5, true)
 
 
 func ink(coords: Array, color: Color, width := 0.5) -> void:

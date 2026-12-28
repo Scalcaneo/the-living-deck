@@ -4,6 +4,9 @@ var index = 0
 var pose = "idle"
 var focused = false
 
+func _ready():
+	texture_filter = TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+
 func show_at(i,x,y,width,degrees,state="idle",chosen=false):
 	index = i
 	position = Vector2(x,y)

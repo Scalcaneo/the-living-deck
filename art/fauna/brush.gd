@@ -60,9 +60,11 @@ func path(coords: Array) -> PackedVector2Array:
 
 func wash(points: PackedVector2Array, tint: Color, width: float, edge: Color) -> void:
 	canvas.draw_colored_polygon(points, Color.BLACK if black else tint)
+	points.append(points[0])
 	if width > 0:
-		points.append(points[0])
 		canvas.draw_polyline(points, Color.BLACK if black else edge, width, true)
+	elif not black and not small:
+		canvas.draw_polyline(points, tint, .6, true)
 
 func p(coords: Array, tint: Color, width := 3.2, edge := INK) -> void:
 	if width == 0 and (black or (small and coords.size() < 4)):
