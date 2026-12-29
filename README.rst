@@ -1,14 +1,38 @@
 The Living Deck
 ===============
 
-.. image:: docs/preview/cover.webp
-   :alt: The Living Deck title screen with Purl, Sedge and Knell on three illustrated cards over a moonlit marsh.
-   :target: docs/preview/cover.webp
+.. image:: docs/preview/crossing.jpg
+   :alt: Lio leaps over the moonlit marsh as Director Orra fires three pins. Sedge, Purl and Knell wait on the bank.
+   :target: docs/preview/crossing.jpg
 
-An offline, single-player deck and bullet-hell game built with Godot 4.5.1.
-Guide Lio and three animal companions through a six-stop migration and seven
-boss encounters. Place the cards to protect the route, then call on the same
-companions to break each guardian's seals.
+Guide Lio across the Folding Marsh in a single-player bullet-hell game built
+with Godot 4.5.1. Place three animal cards along a six-stop migration route.
+When a guardian blocks the way, those same cards become your defenses.
+
+Meet the deck
+-------------
+
+.. image:: docs/preview/company.jpg
+   :alt: Three gold-edged cards show Sedge the reed-backed hare, Purl the moth and Knell the crab.
+   :target: docs/preview/company.jpg
+
+**Sedge** leaps over rising tides. **Purl** catches swarms in a silk net.
+**Knell** shields Lio from crushing waves. Call the matching animal when
+its signal turns gold to clear the bullets and break a seal.
+
+Seven guardians
+---------------
+
+.. image:: docs/preview/guardians.jpg
+   :alt: Orra, Vesper, Brine, Flint, Loom, Prism and Tempest in their seven arenas, from the marsh to Storm Spire.
+   :target: docs/preview/guardians.jpg
+
+Dodge Orra’s pins, slip through Loom’s silk curtains and watch for
+Tempest’s lightning to double back. Break every seal to expose a green core,
+then fire before the guardian closes its armor.
+
+Gameplay
+--------
 
 .. list-table::
 
@@ -36,9 +60,12 @@ companions to break each guardian's seals.
 
        **Storm Spire**
 
-**This repository contains the source code.** You can run the combat simulation
-and replay tests from a fresh clone. Playing the illustrated game requires the
-separate local media files described below.
+These scenes and the `title screen <docs/preview/cover.webp>`_ come from
+the Windows build. The game runs offline on Windows and Linux.
+
+**This repository contains the source code and preview images.** The combat
+simulation and replay tests run from a fresh clone. Playing the full game
+requires the separate local media files described below.
 
 Run the simulation tests
 ------------------------
@@ -81,11 +108,10 @@ Play from a complete working copy
 3. Choose **Begin journey** or **Practice → Field lesson**. Practice has
    its own save slot.
 
-Use **A/D** to move, **Space** to jump and **Shift** to dash. Select a card
-with **Q/R** and press **E** when its signal turns gold. Sedge leaps over
-tides, Purl catches swarms and Knell shields against crushing waves. A counter
-clears bullets and returns one ink. Fire with **J** when the core turns green.
-Use **Esc** for the guide and settings.
+Move with **A/D**, jump with **Space** and dash with **Shift**. Select a
+card with **Q/R** and press **E** on gold. A successful counter restores
+one ink. Fire with **J** when the core turns green. Press **Esc** for
+the guide and settings.
 
 Development
 -----------
