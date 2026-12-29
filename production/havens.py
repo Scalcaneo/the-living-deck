@@ -482,7 +482,128 @@ def loom():
     dust(64,126,1083,343,349,"ffaf8f")
 
 
-PLATES = [brine, flint, loom]
+def crystal(x, y, length, a):
+    def p(t,u):
+        return x+length*(t*cos(a)-u*sin(a)),y+length*(t*sin(a)+u*cos(a))
+    w = U(.091,.149)
+    tip = p(1,0)
+    left, center, right = p(.83,-w),p(.736,-w*.21),p(.87,w)
+    base = [p(0,-w),p(0,-w*.21),p(0,w)]
+    poly([left,tip,center],"8ddacb")
+    poly([right,tip,center],"376891")
+    poly([left,center,base[1],base[0]],"29496a")
+    poly([right,center,base[1],base[2]],"122c53")
+    for j, shade in [(0,"466185"),(1,"335378")]:
+        poly([base[j],p(.48+U(-.21,.09),w*(-.21 if j==0 else 1)),
+              p(.28,w*(-1 if j==0 else -.21))],shade)
+    line([base[0],left,tip,right],"56b2c0",1)
+    line([left,center,tip],"9edccc",1.1)
+    line([base[1],center,right],"42768d",1)
+    for i in range(14):
+        v = U(-w,w)
+        u = U(.076,.72)
+        line([p(u,v),p(u+U(.01,.083),v)],rgb("6dcfca",U(22,98)),1)
+    for i in range(6):
+        u = U(.52,.73)
+        line([p(u,-w),p(u-.095,-w*.21),p(u+.064,w)],rgb("7ec5d0",U(29,95)),1)
+
+
+def prism():
+    # Broad northern lights dissolve into the snow line.
+    haze = grain(30)*4.2
+    shade = gradient(ink.Y+haze,[(0,"051133"),(171,"154e86"),(247,"398cbc"),
+                                  (311,"bba5ce"),(380,"efd5b3")])
+    x = ink.X
+    for shift, color in [(-88,[28,136,50]),(-22,[20,71,38]),(7,[96,21,47])]:
+        h = ink.Y-198-shift-62*np.sin(x*.008+shift*.02)-17*np.cos(x*.021)
+        curtains = np.clip(1+.62*np.cos(x*.099+np.sin(x*.071))+.25*np.cos(x*.65),0,1.6)
+        strength = np.exp(-np.where(h>0,h/10,-h/69))*(.58+.42*curtains)
+        shade += strength[:,:,None]*color
+    ink.layer(shade)
+    dust(25,83,1209,229,680,"fff4cb")
+    # Sharp folded peaks with one snow face turned into the sun.
+    for i in range(2):
+        for j in range(15):
+            x = j*91+U(-34,43)
+            height = max(47,U(76,156)-101*i+abs(x-560)*.21)
+            top = (x,397-height)
+            left = (x-height*1.12,393)
+            right = (x+height*.97,391)
+            dark,lit,white = [("6277ac","8ba9d0","ffe5c2"),
+                              ("315289","5783ad","afdcdd")][i]
+            poly([left,top,right],dark)
+            foot = (x+U(-47,49),396)
+            poly([foot,top,right],lit)
+            for k in range(11):
+                dx = U(-height, height*.91)
+                tip = (x+dx,394)
+                taper((x+dx*.16,397-height*.84),
+                      (x+dx*.51+U(-17,17),397-height*.49),tip,U(2,11),
+                      rgb(C([lit,dark]),U(62,207)))
+            snow = [(x+height*u,397-height*v) for u,v in
+                    [(-.34,.696),(0,1),(.261,.729),(.119,.807),(.147,.671),
+                     (.041,.819),(.019,.702),(-.044,.863),(-.27,.594),(-.22,.757)]]
+            poly(snow,white)
+            poly([top,(x-height*.044,397-height*.863),snow[8],snow[9],snow[0]],"bdd9ee")
+            for k in range(7):
+                v = U(.07,.28)
+                d = C([-1,1])
+                start = (x+height*v*d*.58,397-height*(1-v*.95))
+                end = (x+height*v*d*1.73,397-height*(1-v*U(1.78,2.6)))
+                taper(start,(start[0]-height*.017,end[1]-height*.036),
+                      end,height*.018,rgb(white,137))
+    mist(352,39,"ffc1c6",152)
+    # A suspended ice lens and an instrument to track its changing declination.
+    cx, cy = 539, 246
+    def p(i,r):
+        a = TAU*i/6-pi*.5
+        return cx+r*cos(a),cy+r*sin(a)
+    halo(cx,cy,139,"83f4df")
+    for r in [79,87,113]:
+        line([p(i/24,r) for i in range(145)],rgb("ccffff",129),1)
+    for i in range(60):
+        line([p(i*.1,79),p(i*.1,(94 if i%5==0 else 87))],"f7e9bb",.8)
+    for i in range(6):
+        star(*p(i,96),3,"fffbcc")
+        poly([p(i,66),p(i+1,66),p(i+.5,35)],["d7fcfa","b6f9e8","cffbf4"][i%3])
+        poly([p(i,66),p(i-.5,35),p(i+.5,35)],["8bf4e8","83a9e9","78ddfa"][i%3])
+        poly([p(i+.5,35),p(i+1.5,35),(cx,cy)],["fff6e4","eeffff","f4fffa"][i%3])
+    line([p(i,66) for i in range(7)],"fff7e1",2)
+    # The frozen lake reflects the entire painting above the horizon.
+    rows = np.random.default_rng(601)
+    ripples = 3.7*rows.normal(size=ink.Y.shape)+2.8*grain(22)+.92*grain(3)
+    surface = np.asarray(ink.im)
+    sample = np.clip(((772-ink.Y+ripples)*ink.S).astype(int),0,len(surface)-1)
+    reflection = surface[sample,np.arange(surface.shape[1])]
+    depth = np.clip(.34+(ink.Y-386)/405,.32,.88)[:,:,None]
+    surface = np.where((ink.Y>386)[:,:,None],reflection*(1-depth)+depth*[9,38,79],surface)
+    ink.layer(surface)
+    for i in range(170):
+        leaf(U(-15,1210),U(386,601),.0,U(4,139),U(.5,2),rgb("c4f4fa",U(8,74)))
+    for j in range(25):
+        x,y = U(145,1110),U(389,479)
+        w = U(4,36)
+        poly([(x-w,y),(x-w*.38,y-w*.2),(x+.52*w,y-.16*w),(x+w,y),
+              (x+.41*w,y+w*.05)],"395973")
+        line([(x-w,y),(x-w*.38,y-w*.2),(x+.52*w,y-.16*w)],"7595bb",.8)
+    for edge, sign in [(0,1),(1280,-1)]:
+        for i in range(9):
+            x = edge+sign*U(0,355)
+            y = U(394,434)
+            oval(x,y,53,4,"314566")
+            oval(x,y,51,2,"6597aa")
+            for j in range(3):
+                crystal(x,y,U(34,136),U(-2.3,-1.2))
+        for i in range(12):
+            crystal(edge+sign*i*22,571,U(102,409)-13*i,-pi/2+sign*U(-.3,.72))
+        for i in range(37):
+            crystal(edge+sign*U(-50,336),666,U(66,250),-pi/2+sign*U(-.6,.95))
+        for i in range(9):
+            crystal(edge+sign*i*24,-7,U(106,268),pi/2-sign*U(-.23,.55))
+    dust(60,126,1161,326,226,"adffff")
+
+
+PLATES = [brine, flint, loom, prism]
 
 if __name__ == "__main__":
     for i, draw in enumerate(PLATES):
