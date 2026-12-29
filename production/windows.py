@@ -14,7 +14,7 @@ WORK = ROOT / ".work/windows"
 GAME = "The Living Deck"
 BUNDLE = BUILD / "the-living-deck-windows-x86_64.zip"
 
-INSTRUCTIONS = """THE LIVING DECK    /    The Folding Marsh and the Rookery
+INSTRUCTIONS = """THE LIVING DECK    /    The Seven Trails
 Offline prototype for Windows x64
 
 Use Extract All, then open The Living Deck.exe.
@@ -25,18 +25,22 @@ Practice, then Field lesson. It has its own save. Shift skips the lesson.
 
 Move with A/D. Stand on the gold print and press E for a free leap.
 Hold J to break the seal. R selects Purl. E calls her to catch the pin.
-Jump with Space as the fold approaches. Missed jumps cost nothing.
+Jump with Space as the fold approaches. R selects Knell. Press E on gold.
 
 Guard at least two red pins on the map. Move one companion to an ink
 drop for extra calls. Q/R selects a card and A/D changes its position.
 E sets out, Space advances one stop and J skips travel.
 At camp use A/D to choose a gift. E starts the duel.
 
-Dash with Shift. Fire toward the glowing plate or bell with J.
-Step outside the striped lanes. Jump the wave or land on a ledge.
-E calls a friend for one ink. On a gold print E borrows for free.
-After Orra, E takes you to the Rookery camp. The two phases of both
-bosses are available in Practice. Esc opens the guide and save options.
+Read the symbols above the arena from left to right. Break every seal.
+Use Q/R to select the indicated friend, then press E on the gold cue.
+Sedge leaps above tides. Purl catches swarms. Knell shields the crush.
+A counter clears bullets and refunds ink. Dash with Shift to dodge red.
+Hold J to shoot. Three contacts refill one ink, even on sealed armor.
+Only the green core takes charcoal damage. Switch cards between calls.
+Borrow a pinned friend on the gold print or spend two ink to free them.
+A missed seal carries to the next wave. E advances after each win.
+Practice has both phases of all seven bosses. Esc opens the guide.
 
 Controller defaults
 Left stick moves. D-pad navigates. LB/RB cycle cards.
@@ -80,9 +84,12 @@ def test_windows(exe):
                  "replay.log", player=True)
     if "PASS • desktop replay" not in output:
         raise SystemExit("Windows replay did not reach the victory check.")
-    if "PASS • thirteen scene cues" not in output or "PASS • Vesper" not in output:
+    if "PASS • eighteen scene cues" not in output or "PASS • Vesper" not in output:
         raise SystemExit("Windows replay did not reach every music cue.")
-    print("Passed Windows startup, mid-pin save, restore, both victories and all thirteen music cues.")
+    for boss in ("brine","flint","loom","prism","tempest"):
+        if f"PASS • {boss} restored" not in output:
+            raise SystemExit(f"Windows replay did not finish {boss}")
+    print("Passed Windows startup, mid-pin save, restore, seven victories and all eighteen music cues.")
 
 
 def package(test):
@@ -114,6 +121,24 @@ def package(test):
                 test_windows(staging / GAME / (GAME + ".exe"))
             elif archive.testzip() is not None:
                 raise SystemExit("Windows ZIP failed verification.")
+        # Keep the local launch folder in sync with the tested ZIP. Reuse the
+        # exported binary data when the filesystem supports hard links.
+        with ZipFile(candidate) as archive:
+            directory = BUNDLE.with_suffix("")
+            for name in archive.namelist():
+                path = directory / name
+                path.parent.mkdir(exist_ok=True, parents=True)
+                if path.suffix in (".exe", ".pck"):
+                    linked = staging / (path.name + ".new")
+                    try:
+                        os.link(BUILD / "windows" / path.name, linked)
+                    except OSError:
+                        linked.write_bytes(archive.read(name))
+                    linked.replace(path)
+                else:
+                    archive.extract(name, directory)
+                if path.read_bytes() != archive.read(name):
+                    raise SystemExit(f"Local build differs from package at {name}")
         candidate.replace(BUNDLE)
     print(BUNDLE)
 
