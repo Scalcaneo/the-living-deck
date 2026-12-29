@@ -19,6 +19,9 @@ func _init() -> void:
 	passive_strategies()
 	practice()
 	placements()
+	check_recording("vesper")
+	passive_strategies()
+	placements()
 	print("Replay checks: %d passed, %d failed" % [checks - failures, failures])
 	quit(int(failures > 0))
 
@@ -51,11 +54,13 @@ func replay(fps: int, speed: int, interrupt: bool) -> Dictionary:
 	var game := Game.new()
 	game.reset(false, int(recording.seed))
 	game.s.selected = int(recording.get("selected", 0))
+	game.s.boss = int(recording.get("boss", 0))
 	for index in 3:
 		game.place(index, int(recording.stops[index]))
 	game.start_route()
 	game.finish_route()
 	game.start_duel()
+	var interruptions := [112, 430, 651, 1250] if game.s.boss else [222, 675, 750, 861]
 	var time := 0
 	var pause_frames := 0
 	var restored := 0
@@ -67,9 +72,11 @@ func replay(fps: int, speed: int, interrupt: bool) -> Dictionary:
 		while time >= fps * 100 and game.s.phase == "duel":
 			time -= fps * 100
 			game.tick(inputs(game.s.t))
-			if interrupt and game.s.t in [222, 675, 750, 861]:
-				if game.s.t == 750:
-					verify(game.s.pin_left == 270, "resume exactly halfway through the pin")
+			if interrupt and game.s.t in interruptions:
+				if game.s.t == interruptions[2]:
+					verify(game.s.pin_left * 2 == game.score().cycle, "resume exactly halfway through the pin")
+				if game.s.boss and game.s.t in [112, 1250]:
+					verify(game.score().rain and game.s.lanes.size() >= 3, "restore marked lanes")
 				var snapshot := var_to_bytes(game.s)
 				game = Game.new()
 				game.s = bytes_to_var(snapshot)
@@ -77,13 +84,14 @@ func replay(fps: int, speed: int, interrupt: bool) -> Dictionary:
 				restored += 1
 				break
 	if interrupt:
-		verify(restored == 4, "restore dash, delayed aim, card and jump")
+		verify(restored == 4, "four restores in a single duel")
 	return game.s
 
 
 func passive_strategies() -> void:
 	for jump in [true, false]:
 		var game := Game.new()
+		game.s.boss = int(recording.get("boss", 0))
 		game.start_route()
 		game.finish_route()
 		game.start_duel()
@@ -128,6 +136,7 @@ func placements() -> void:
 					continue
 				var game := Game.new()
 				game.reset(true, tested)
+				game.s.boss = int(recording.get("boss", 0))
 				game.s.stops = [a, b, c]
 				game.s.selected = tested % 3
 				game.start_route()
@@ -137,6 +146,6 @@ func placements() -> void:
 				game.start_duel()
 				for input in path:
 					game.tick(input)
-				verify(game.s.phase == "won" and game.s.hearts == 4, "no-memory route %s" % [game.s.stops])
+				verify(game.s.phase == "won" and game.s.hearts == 4, "boss %d no-memory route %s" % [game.s.boss,game.s.stops])
 				tested += 1
 	verify(tested == 60, "60 distinct successful placements")
