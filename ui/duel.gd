@@ -1,14 +1,9 @@
-extends "res://ui/journal.gd"
+extends "res://ui/storm.gd"
 
-const CUE = Color("fd765c")
-const SPARK = Color("fff7bb")
 const EYE = Vector2(1060,464)
 const Owl = preload("res://art/cast/vesper.gd")
 var owl = Owl.new()
-var timing:Dictionary
-var age = {}
 var last_borrow = ""
-var feet:Vector2
 
 func battlefield():
 	timing = h.game.score()
@@ -17,24 +12,28 @@ func battlefield():
 	for e in s.events.slice(-32):
 		age[e.kind] = maxf(0.0,world_time-e.tick)
 		if e.kind=="borrow": last_borrow = e.id
-	draw_texture_rect(ROOKERY if s.boss else ARENA,SCREEN,false)
+	draw_texture_rect(PLACES[s.boss],SCREEN,false)
 	if opts.contrast:
 		draw_rect(SCREEN,Color("00152880"))
 	else:
 		if not s.boss: water(606,411,52,178)
 		motes()
 	stage()
-	if s.boss:
+	if s.boss>=2:
+		guardian()
+	elif s.boss:
 		bell_keeper()
 	else:
 		director()
 	warning()
 	tracks()
+	seal_attack()
 	illustrator()
 	if s.phase=="duel":
 		for shot in s.shots: projectile(shot)
 		effects()
 		status()
+		deck_cue()
 	else:
 		outcome()
 
@@ -172,7 +171,7 @@ func illustrator():
 	var leg_progress = progress
 	if s.act_cd>0 and s.phase=="duel" and pose not in ["dash","hurt"]:
 		pose = "act"
-		progress = maxf(0.0,1-(s.act_cd+h.motion.time_back)/24.0)
+		progress = maxf(0.0,1-(s.act_cd+h.motion.time_back)/(16.0 if s.boss>=2 else 24.0))
 		if s.grounded and s.vx:
 			stride = t
 	if s.grounded:
@@ -212,6 +211,9 @@ func illustrator():
 func projectile(shot):
 	var point = (Vector2(shot.x,shot.y)-Vector2(shot.vx,shot.vy)*h.motion.time_back/60.0)*2
 	var dir = Vector2(shot.vx,shot.vy).normalized()
+	if shot.has("age"):
+		danger_bead(point,dir,shot)
+		return
 	match shot.kind:
 		"chime":
 			var x = point.x
@@ -272,11 +274,13 @@ func warning():
 				draw_dashed_line(Vector2(x+22*side,187),Vector2(x+22*side,616),
 					CORAL,2.5,11,true,true)
 			# A shrinking stroke and a descending chevron count down the release.
-			var y = 207 if opts.quiet else 199+progress*111
-			path([Vector2(x-14,y-13),Vector2(x,y+3),Vector2(x+14,y-13)],NIGHT,9)
-			path([Vector2(x-14,y-13),Vector2(x,y+3),Vector2(x+14,y-13)],SPARK,4)
+			var y = (585 if opts.quiet else 615-progress*111) if s.boss==3 else (249 if opts.quiet else 233+progress*111)
+			var flip = -1 if s.boss==3 else 1
+			path([Vector2(x-14,y-13*flip),Vector2(x,y+3*flip),Vector2(x+14,y-13*flip)],NIGHT,9)
+			path([Vector2(x-14,y-13*flip),Vector2(x,y+3*flip),Vector2(x+14,y-13*flip)],SPARK,4)
 			line(x-22,615,x+22,615,RED,8)
 			line(x-21,615,x-21+42*progress,615,IVORY,4)
+	if s.boss>=2: return
 	if s.boss and t<timing.pins[2]:
 		for i in 3:
 			if t>=timing.pins[i]: continue
@@ -342,14 +346,6 @@ func tracks():
 			else:
 				slab(Rect2(x-100,299,200,43),GOLD,IVORY)
 				center(x,327,key("use")+"   Borrow free",21,NIGHT,BOLD,181)
-	for e in s.events.slice(-10):
-		if timing.rain: break
-		if e.kind=="borrow" and s.t-e.tick<67:
-			slab(Rect2(465,188,350,42),NIGHT,MINT)
-			center(640,216,e.id.capitalize()+" answered   ·   No ink spent",21,MINT,BOLD,324)
-		elif e.kind=="unpin" and s.t-e.tick<65:
-			slab(Rect2(481,183,318,42),NIGHT,GOLD)
-			center(640,211,e.id.capitalize()+" is back",22,IVORY,BOLD)
 
 func effects():
 	for e in s.events.slice(-17):
@@ -388,8 +384,8 @@ func heart(x,y,live):
 
 func plates():
 	var x = 903
-	var count = 18 if s.boss else 15
-	var split = 9 if s.boss else 7
+	var count = Tour.HP[s.boss]
+	var split = int(count/2)
 	var width = 330.0/count
 	slab(Rect2(x-5,76,338,23),NIGHT,Color("c8a470"),5)
 	for i in count:
@@ -404,60 +400,22 @@ func plates():
 	lozenge(x+split*width-1,87,4,8,GOLD if s.hp>split else MINT)
 
 func combat_hint():
-	var t = timing.beat
-	var text = "Bell closed" if s.boss else "Plate closed"
-	var col = PALE
-	var wave = false
-	var falling = false
-	for shot in s.shots:
-		if shot.kind in ["chime","crease"] and shot.x>s.x-14 and shot.x-s.x<158:
-			wave = true
-		if shot.kind in ["feather","drop"]:
-			falling = true
+	var text = HAZARDS[s.boss]+"    ·    Dodge"
+	var col = CORAL
 	if timing.open:
-		text = "Bell open" if s.boss else "Plate open"
 		col = MINT
-		var right = s.x<550
-		if right != (s.facing>0):
-			text += "   ·   "+key("right" if right else "left")+"  Turn"
+		if (s.x<550)!=(s.facing>0):
+			text = key("right" if s.x<550 else "left")+"   Turn to fire"
 		else:
-			text += "   ·   "+key("act")+"  Fire"
-		var portion = (timing.end-t)/float(timing.end-timing.start)
-		line(900,144,1232,144,Color("223e4e"),4)
-		line(900,144,900+332*portion,144,MINT,4)
-	elif timing.aim or t<timing.pins[2]+15:
-		text = "Quills" if s.boss else ("Held pin" if timing.aim else "Pins")
-		text += "   ·   Leave the target"
+			text = key("act")+"   Fire   ·   Core open"
+	if timing.rain:
+		text = "Step out of the stripes"
 		col = CORAL
-	if timing.rain or falling:
-		text = "Move out of the stripes" if timing.rain else "Dodge falling feathers" if s.boss else "Dodge falling pins"
-		if timing.open: text += "   ·   "+key("act")+"  Fire"
-		col = CORAL
-	var perched = s.grounded and s.y<300
-	if perched and not timing.open and not (falling or timing.rain) and (wave or t>=timing.crouch and t<timing.crease):
-		text = "Above the wave   ·   Safe"
-		col = MINT
-	elif not perched and (wave or (t>=timing.crouch and t<timing.crease)):
-		text = ("Bell wave" if s.boss else "Floor crease")+"   ·   "+key("jump")+"  Jump"
-		col = CORAL
+	for shot in s.shots:
+		if shot.kind in ["chime","crease","cinder"] and -14<shot.x-s.x and shot.x-s.x<158 and s.y>290:
+			text = key("jump")+"   Jump the wave"
+			col = CORAL
 	txt(1234,134,text,23,col,BOLD,354,2)
-	# Teach in the lane the player is watching. Withdraw the reminder once
-	# the player demonstrates the response. Never cover the actor or a target.
-	var hint = ""
-	if s.x>550 and timing.open and s.facing>0:
-		hint = key("left")+"   Face left to fire"
-	elif s.t<timing.pins[0] and absf(s.x-timing.target.x)<23:
-		hint = key("left")+" / "+key("right")+"   Leave the red target"
-	elif timing.open and s.hits==0:
-		hint = (key("right")+"   Face right" if s.facing<0 else
-			("Tap " if opts.toggle else "Hold ")+key("act")+"   Hit the glowing "+("bell" if s.boss else "plate"))
-	elif not timing.open and age.get("dust",200)<25 and s.hits==0 and t>=timing.pins[2] and t<timing.crouch:
-		hint = "Wait for the "+("bell" if s.boss else "plate")+" to glow green"
-	elif wave and s.grounded and s.y>300:
-		hint = key("jump")+"   Jump the "+("wave" if s.boss else "fold")
-	if hint and not timing.rain and age.get("borrow",200)>67 and age.get("unpin",200)>65:
-		slab(Rect2(453,189,374,42),NIGHT,col)
-		center(640,217,hint,22,IVORY,BOLD,346)
 
 func status():
 	draw_rect(Rect2(0,640,1280,80),NIGHT)
@@ -476,12 +434,12 @@ func status():
 				var what = event.id.capitalize()+"   +1 "+event.track.capitalize()
 				txt(42,line_y,what,21,MINT,BOLD,304)
 				line_y += 28
-	txt(1234,55,"Vesper" if s.boss else "Director Orra",41,IVORY,serif,350,2)
+	txt(1234,55,Tour.NAMES[s.boss] if s.boss else "Director Orra",41,IVORY,serif,350,2)
 	plates()
 	combat_hint()
 	for i in 3:
-		pip(306+i*18,94,i<s.hits%3,MINT)
-	if age.get("damage",100)<49 and s.hits>0 and s.hits%3==0:
+		pip(306+i*18,94,i<s.rubs,MINT)
+	if age.get("refill",100)<34:
 		txt(300,127,"+1 ink" if s.ink<5 else "Full",17,MINT,BOLD)
 	if opts.captions:
 		var caption = ""
@@ -491,7 +449,10 @@ func status():
 				"borrow","use": caption = {"purl":"Silk whispers","knell":"Shell clicks","sedge":"Heels drum"}[e.id]
 				"hit": caption = e.id+" hit"
 				"dust": caption = "Charcoal scatters"
-				"catch": caption = "Silk catches a pin"
+				"catch": caption = "Silk catches a shot"
+				"volley": caption = ["","","Pearls pop","Stone cracks","Thread snaps","Glass rings","Thunder rolls"][s.boss]
+				"counter": caption = "Seal breaks"
+				"signal": caption = "A call rings out"
 				"block": caption = "Attack blocked"
 				"heal": caption = "Heart restored"
 				"damage": caption = "Porcelain cracks"
@@ -504,21 +465,18 @@ func status():
 		if caption:
 			txt(1234,165,caption,20,CHALK,ITALIC,310,2)
 	var id = s.ids[s.selected]
-	var call = ["High leap","Catch pins","Block hits"][s.selected]+"   ·   1 ink"
-	if s.pinned>=0 and not s.borrowed:
-		if h.game.can_borrow():
-			call = "Borrow "+s.ids[s.pinned].capitalize()+"   ·   Free"
-		elif s.pinned==s.selected:
-			call = "Pinned   ·   Find the gold print"
-	elif age.get("borrow",300)<112:
-		call = "Borrowed "+last_borrow.capitalize()+"   ·   Free"
-	elif s.pinned==s.selected:
-		call = "Pinned   ·   "+key("next")+"  Switch"
+	var call = ["High leap","Silk net","Block hits"][s.selected]+"   ·   1 ink"
+	var answer = timing.ready and timing.animal==s.selected
+	var free = h.game.can_borrow() and (not answer or s.pinned==s.selected)
+	if free:
+		call = "Borrow "+s.ids[s.pinned].capitalize()+"   ·   Free"
 	elif s.cd[s.selected]:
 		call = id.capitalize()+"   ·   %.1f s"%(s.cd[s.selected]/60.0)
+	elif s.pinned==s.selected and not s.borrowed:
+		call = "Rescue   ·   2 ink or print"
 	elif s.ink==0:
-		call = "No ink   ·   "+str(3-s.hits%3)+" hits to refill"
-	command(25,675,"use",call,311,h.game.can_borrow())
+		call = "No ink   ·   "+str(3-s.rubs)+" hits to refill"
+	command(25,675,"use",call,311,free or answer)
 	command(341,675,"act","Fire" if timing.open else "Charcoal",179,h.autofire or timing.open)
 	command(529,675,"jump","Jump",175)
 	command(712,675,"dash","Dash",171)
@@ -531,17 +489,21 @@ func outcome():
 	var victory = s.phase=="won"
 	var header = "The page tears"
 	var story = "Final hit    ·    "+s.last_hit
-	var hint = "Move away from the target before the pins arrive."
+	var hint = Tour.ADVICE[s.boss]
+	var final = s.boss==Tour.NAMES.size()-1
 	if victory:
-		header = "The bells take flight" if s.boss else "The press falls silent"
-		story = "Vesper bows. Every bell answers with a pair of wings." if s.boss else "Orra unfastens the heron. The first tracks were their own."
-		hint = "The lost migration routes run beneath the catalogue numbers." if s.boss else "A second trail climbs to the Rookery. Your companions come too."
+		header = Tour.VICTORY[s.boss]
+		story = Tour.STORY[s.boss]
+		hint = "All seven trails are open. The animals lead the way home." if final else "Next stop    ·    "+Tour.AREAS[s.boss+1]+"    ·    "+Tour.NAMES[s.boss+1]
+	elif s.last_hit in Tour.IMPACT:
+		var which = Tour.IMPACT.find(s.last_hit)
+		hint = "Select "+s.ids[which].capitalize()+". Press "+key("use")+" when the "+s.last_hit.to_lower()+" cue turns gold."
 	elif s.last_hit in ["Bell wave","Floor crease"]:
 		hint = key("jump")+"   Jump as the wave nears you, or land on a ledge."
 	elif s.last_hit in ["Feather rain","Falling pin"]:
 		hint = "Step between the striped lanes before the markers drop."
-	elif s.last_hit=="Bronze quill":
-		hint = "Change height after the fan locks on, or call Purl to catch it."
+	elif s.last_hit in ["Bronze quill","Pin","Delayed pin"]:
+		hint = "Change height after the aim locks on, or call Purl to catch it."
 	pane(Rect2(260,82,737,291))
 	center(628,155,header,58,IVORY,serif,671)
 	center(628,203,story,26,GOLD,ITALIC,676)
@@ -558,6 +520,6 @@ func outcome():
 		if gains:
 			msg = "   ·   ".join(gains)
 		center(628,326,msg,21,IVORY,BOLD,664)
-	command(262,677,"use","Try again" if s.practice else (("Camp" if s.boss else "To the Rookery") if victory else "Retry at camp"),258,true)
-	command(560,677,"act","Title" if s.practice else "Plan another route",298)
+	command(262,677,"use","Try again" if s.practice else (("Back to camp" if final else "To "+Tour.AREAS[s.boss+1]) if victory else "Retry at camp"),258,true)
+	command(560,677,"act","Title" if s.practice else ("New circuit" if victory and final else "Replan route"),298)
 	command(891,677,"pause","Pause",210)

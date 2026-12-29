@@ -4,6 +4,9 @@ const Tour = preload("res://rules/gauntlet.gd")
 const DUSK = preload("res://assets/marsh/dusk.webp")
 const ARENA = preload("res://assets/marsh/arena.webp")
 const ROOKERY = preload("res://assets/marsh/rookery.webp")
+const PLACES = [ARENA,ROOKERY,preload("res://assets/marsh/brine.webp"),
+	preload("res://assets/marsh/flint.webp"),preload("res://assets/marsh/loom.webp"),
+	preload("res://assets/marsh/prism.webp"),preload("res://assets/marsh/tempest.webp")]
 const BANK = preload("res://assets/marsh/bank.webp")
 const ABILITIES = ["Vault","Silk net","Ward"]
 const PLATES = [preload("res://assets/marsh/ground0.webp"),preload("res://assets/marsh/ground1.webp"),preload("res://assets/marsh/ground2.webp")]

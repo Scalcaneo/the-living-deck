@@ -1,9 +1,9 @@
 extends "res://ui/field_page.gd"
 
-const BASE = ["Leap high, even in the air.","Catch nearby pins for one second.","Block one hit for 1.2 seconds."]
+const BASE = ["Leap high, even in the air.","Catch nearby shots for one second.","Block one hit for 1.2 seconds."]
 const TEACH = [
 	["Leave a barrier that stops one pin.","Press Jump again within one second."],
-	["The first catch heals one heart.","Send each caught pin back at Orra."],
+	["The first catch heals one heart.","Return caught shots through broken armor."],
 	["Block a second hit in the same ward.","Slide 72 units in the facing direction."]]
 const NAMES = [["Reed wall","Double leap"],["Mend","Return stitch"],["Twin shell","Skitter"]]
 const TRACKS = ["base","guard","explore"]
@@ -209,7 +209,7 @@ func station_label(i, stats, plan):
 
 func camp():
 	if s.boss:
-		draw_texture_rect(ROOKERY,SCREEN,false)
+		draw_texture_rect(PLACES[s.boss],SCREEN,false)
 	else:
 		water(545,435,82,110)
 	draw_rect(SCREEN,Color("091c2d6b"))
@@ -218,7 +218,7 @@ func camp():
 	var track = s.choice[id]
 	var show_response = h.preview>=0
 	var active = h.preview if show_response else TRACKS.find(track)
-	txt(50,75,"Rookery camp" if s.boss else "Reedbank camp",56,IVORY,serif)
+	txt(50,75,Tour.AREAS[s.boss]+"   ·   "+str(s.boss+1)+" / 7",54,IVORY,serif,610)
 	var invitation = "Guard a pin twice to learn a new gift."
 	if s.challenge: invitation = "Your companions keep their original gifts on this journey."
 	elif not show_response and track=="base" and s.mem[id].guard>=2:
@@ -300,11 +300,10 @@ func camp():
 		txt(738,y+69,BASE[index] if j==0 else TEACH[index][j-1],21,CHALK if learned else PALE,SANS,451)
 		hit(box,"learn"+str(j))
 	divider(965,503,425)
-	var foe = "Vesper’s bell" if s.boss else "Orra’s plate"
-	center(965,541,("Tap " if opts.toggle else "Hold ")+key("act")+" when "+foe+" glows green.",21,MINT,BOLD,465)
-	center(965,572,key("jump")+"  Jump      "+key("dash")+"  Dash      "+key("use")+"  Call for one ink",19,CHALK,SANS,466)
+	center(965,539,Tour.ADVICE[s.boss],21,MINT,BOLD,486)
+	center(965,572,"Gold   "+key("use")+"  Counter with the shown card        Green   "+key("act")+"  Fire",20,CHALK,SANS,484)
 	controls()
-	command(40,681,"use","Face Vesper" if s.boss else "Face Orra",201,true)
+	command(40,681,"use","Face "+Tour.NAMES[s.boss],201,true)
 	command(273,681,"act","Reunion",171)
 	txt(487,689,key("prev")+" / "+key("next")+"   Companion      ·      "+key("left")+" / "+key("right")+"   Response",22,IVORY,BOLD,573)
 
