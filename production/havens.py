@@ -201,7 +201,146 @@ def brine():
         oval(x-.28*r,y-.38*r,r*.34,r*.26,rgb("fffed4",154))
 
 
-PLATES = [brine]
+def basalt(x, y, w, near):
+    edge, shadow, face, lit = ("b66246","11192d","29243b","512d40") if near else (
+        "ed8750","322039","57293d","954139")
+    mirror = 1 if x < 555 else -1
+    def p(u,v):
+        return x+w*u*mirror,y+v*w
+    top = [p(-.5,-.025),p(-.11,-.162),p(.5,-.062),p(.33,.14),p(-.25,.177)]
+    poly(top+[p(-.49,8),p(.5,8),p(.5,0)],shadow)
+    poly([top[4],top[3],p(.27,8),p(-.25,8)],face)
+    poly([top[3],top[2],p(.52,8),p(.25,8)],lit)
+    poly(top,lit)
+    line(top[1:]+[top[0]],edge,1.3)
+    for i in range(23):
+        u = U(-.31,.48)
+        v = U(.2,1.9)
+        line([p(u,v),p(u+U(-.02,.02),v+U(.05,.64))],rgb(shadow,U(48,155)),U(.6,1.8))
+    for i in range(4):
+        v = U(.32,1.7)
+        line([p(-.25,v),p(.31,v+U(-.12,.07)),p(.47,v-.18)], shadow, 1.6)
+    if not near and U(0,1)>.63:
+        x1, y1 = p(.39,.04)
+        for h in range(10):
+            dx = U(-3,3)
+            line([(x1+dx,y1),(x1+dx+U(-3,3),y1+U(40,250))],
+                 C(["fa5827","e53c22","d94021","ff9638"]),U(1,3))
+        halo(x1,y1,w*.79,"ff732c")
+
+
+def flint():
+    wash([(40,"1f1e35"),(162,"802242"),(267,"e95226"),(342,"ff9847"),
+          (490,"992f31"),(665,"312137")],573,286,201,91,[38,96,54])
+    # Lean clouds of ash against the light to give the eruption a direction.
+    for i in range(22):
+        a = i/21
+        x,y = 542+318*a*a+U(-48,58)*a,267-239*a
+        size = 20+85*a
+        for j in range(10):
+            oval(x+U(-1,1)*size,y+U(-.38,.38)*size,size*U(.19,.8),size*.39,
+                 rgb(C(["412339","591d3c","7d2738"]),U(24,100)))
+    mist(194,49,"ff902b")
+    for i in range(130):
+        x = 541+U(-133,138)
+        y = U(125,238)
+        leaf(x,y,-atan2(264-y,x-541),U(1,13),.81,rgb("ffd755",U(71,233)))
+    for i in range(16):
+        taper((534,274),(U(455,625),U(128,224)),(U(406,688),315),
+              U(.4,2.6),rgb("ffb52b",142))
+    poly([(180,401),(396,333),(482,275),(512,259),(563,258),(664,315),
+          (807,372),(971,407)],"4f223b")
+    for i in range(42):
+        x = U(230,857)
+        path = [(U(501,569),260)]
+        for j in range(1,9):
+            a = j/8
+            path.append((536+(x-536)*a**1.32+U(-11,11),258+132*a))
+        line(path,C(["6e2d3a","942f30","762731","60213a"]),U(2,13))
+        if i%4==0:
+            line(path,"ea431c",U(2,6))
+            line(path,"ffaf42",1.7)
+    halo(537,255,102,"ff951d")
+    oval(537,258,34,4.2,"ffee7e")
+    for edge,d in [(0,1),(1280,-1)]:
+        for i in range(41):
+            x = edge+d*i*14
+            y = 169+193*(i/37)**.86+U(-40,37)
+            taper((x,518),(x+d*U(-82,32),y),(x,y),U(41,133),"6b2334")
+        for j in range(2):
+            for i in range(11,-1,-1):
+                x = edge+d*(i*48-12+j*23)
+                y = 233+159*(i/11)**.85+U(-28,37)+j*43
+                basalt(x,y,U(49,79),False)
+    mist(413,44,"ff7c2e",121)
+    # Lava broken by a dark skin. Gaps in the lower field cool towards the stage.
+    glaze = gradient(ink.Y+grain(26)*6,[(369,"dd4a29"),(417,"cf3222"),
+                                        (487,"652c3b"),(527,"38273a"),(620,"24243b")])
+    band = np.clip((ink.Y-366)/68,0,1)[:,:,None]
+    ink.layer(np.asarray(ink.im)*(1-band)+glaze*band)
+    for j in range(460):
+        y = U(409,571)
+        light = "ff9c47" if y<476 else "a3493f"
+        leaf(U(0,1120),y,.001,U(22,147),U(.46,3.1),
+             rgb(C([light,"1e1f37","55243d"]),U(23,85)),U(-5,5))
+    for i in range(26):
+        x = U(194,905)
+        y = U(407,548)
+        w = U(18,84)
+        poly([(x-w*.6,y),(x-w*.25,y-w*.12),(x+w*.31,y-w*.16),
+              (x+w*.56,y),(x,y+w*.02)],"402434")
+        line([(x-w*.54,y+1),(x+w*.59,y)],rgb("ffa952",93))
+    for edge, d in [(0,1),(1280,-1)]:
+        for i in range(7,-1,-1):
+            x = edge+d*i*59
+            y = 327+i*39+U(-36,31)
+            basalt(x,y,U(68,101),True)
+        for i in range(5):
+            x = edge+d*i*89
+            y = 211+i*121+U(-56,39)
+            basalt(x,y,124,True)
+        for i in range(17):
+            x = edge+d*U(0,301)
+            y = 656
+            taper((x,y),(x+d*U(18,49),y-136),(x+d*U(58,84),y-U(105,221)),
+                  U(21,69),"10192b")
+    # Split copper horns mark the furnace entrance. Gold links echo the ibex.
+    for x, y, d in [(119,329,1),(1077,273,-1)]:
+        poly([(x-41,y+9),(x-38,y-4),(x+38,y-4),(x+54,y+114),
+              (x+14,y+97),(x-24,y+135)], "251b33")
+        for i in range(5):
+            y0 = y+18*i
+            line([(x-26,y0),(x,y0+12),(x+31,y0)],"ae5237",2.3)
+            line([(x-19,y0),(x,y0+6),(x+25,y0)],"6a3c3b",1)
+        for side in [-1,1]:
+            a = (x+side*4,y)
+            b = (x+side*126,y-72)
+            c = (x+side*43,y-143)
+            for k in range(22):
+                xx = c[0]+side*k*3
+                yy = c[1]+8-k*9
+                oval(xx,yy,3.9,7.8,"132035")
+                oval(xx,yy,2.1,4.9,"994338")
+            taper(a,b,c,22,"151c31")
+            taper(a,b,c,15,"613037")
+            taper((x+side*6,y-1),(x+side*107,y-69),c,5,"ee7b40")
+            for k in range(14):
+                t = k/16
+                u = 1-t
+                xx = a[0]*u*u+b[0]*2*u*t+c[0]*t*t
+                yy = a[1]*u*u+b[1]*2*u*t+c[1]*t*t
+                line([(xx+side*18*u,yy+7*u),(xx-side*15*u,yy-10*u)],"201c32",.8+3*u)
+        for size, color in [(37,"211b2d"),(25,"cd5a2c"),(10,"ffce53")]:
+            poly([(x-size,y),(x,y-size*.92),(x+size,y),(x,y+size*.92)],color)
+        halo(x,y,49,"ff8a2e")
+        for i in range(26):
+            h = U(16,54)
+            a = U(-2.5,-1.13)
+            leaf(x+U(-51,48),y+93,a,h,h*.066,"212036",-7,"924036")
+    dust(140,188,882,232,385,"ffbb54")
+
+
+PLATES = [brine, flint]
 
 if __name__ == "__main__":
     for i, draw in enumerate(PLATES):
