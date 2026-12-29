@@ -2,6 +2,7 @@ extends Node2D
 
 const DUSK = preload("res://assets/marsh/dusk.webp")
 const ARENA = preload("res://assets/marsh/arena.webp")
+const ROOKERY = preload("res://assets/marsh/rookery.webp")
 const BANK = preload("res://assets/marsh/bank.webp")
 const ABILITIES = ["Vault","Silk net","Ward"]
 const PLATES = [preload("res://assets/marsh/ground0.webp"),preload("res://assets/marsh/ground1.webp"),preload("res://assets/marsh/ground2.webp")]

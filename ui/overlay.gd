@@ -21,7 +21,7 @@ func debug_draw():
 		draw_rect(Rect2(1068,432,64,188),GOLD if b.open else RED,false,2)
 		for shot in s.shots:
 			var p = Vector2(shot.x,shot.y)*2
-			if shot.kind=="crease":
+			if shot.kind in ["chime","crease"]:
 				draw_rect(Rect2(p-Vector2(12,20),Vector2(24,40)),CORAL,false,1)
 			else:
 				ring(p.x,p.y,6,CORAL)

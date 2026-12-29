@@ -3,6 +3,8 @@ extends "res://ui/journal.gd"
 const CUE = Color("fd765c")
 const SPARK = Color("fff7bb")
 const EYE = Vector2(1060,464)
+const Owl = preload("res://art/cast/vesper.gd")
+var owl = Owl.new()
 var timing:Dictionary
 var age = {}
 var last_borrow = ""
@@ -15,14 +17,17 @@ func battlefield():
 	for e in s.events.slice(-32):
 		age[e.kind] = maxf(0.0,world_time-e.tick)
 		if e.kind=="borrow": last_borrow = e.id
-	draw_texture_rect(ARENA,SCREEN,false)
+	draw_texture_rect(ROOKERY if s.boss else ARENA,SCREEN,false)
 	if opts.contrast:
 		draw_rect(SCREEN,Color("00152880"))
 	else:
-		water(606,411,52,178)
+		if not s.boss: water(606,411,52,178)
 		motes()
 	stage()
-	director()
+	if s.boss:
+		bell_keeper()
+	else:
+		director()
 	warning()
 	tracks()
 	illustrator()
@@ -71,6 +76,25 @@ func stage():
 		for i in 7:
 			leaf(pos,pos+Vector2(d*(10+sin(i)*41),-44-11*i),5,Color("134752"))
 		sprout(pos,pos+Vector2(d*18,-130),Color("92a970"))
+
+func bell_keeper():
+	var extra = 30 if s.longer else 0
+	var sample = Owl.phase(timing.beat,extra)
+	var smooth = Owl.phase(timing.beat-h.motion.time_back,extra)
+	var pose = sample[0]
+	var progress = smooth[1] if smooth[0]==pose else sample[1]
+	if s.phase=="won":
+		pose = "defeat"
+		progress = page_time/144.0
+	elif s.phase=="lost":
+		pose = "idle"
+	elif timing.open:
+		draw_circle(Vector2(1100,505),111,Color(MINT,.12),true,-1,true)
+		ring(1100,505,112,Color(MINT,.75),2)
+		if age.get("damage",100)<12:
+			pose = "hurt"
+			progress = age.damage/12.0
+	owl.draw(self,Vector2(1100,620),340,world_time/60.0,pose,clampf(progress,0,1))
 
 func director():
 	var tick = timing.beat
@@ -189,6 +213,23 @@ func projectile(shot):
 	var point = (Vector2(shot.x,shot.y)-Vector2(shot.vx,shot.vy)*h.motion.time_back/60.0)*2
 	var dir = Vector2(shot.vx,shot.vy).normalized()
 	match shot.kind:
+		"chime":
+			var x = point.x
+			cut([Vector2(x-17,620),Vector2(x,579),Vector2(x+42,620)],Color("a14242"))
+			for i in 3:
+				draw_arc(Vector2(x+17+i*14,620),39-i*5,PI*1.07,PI*1.57,17,
+					SPARK if i==0 else CUE,4,true)
+			glint(x,599,10,IVORY)
+		"feather","quill":
+			var stem = point-dir*39
+			draw_line(point+dir*7,stem,NIGHT,11,true)
+			leaf(point+dir*5,stem,9,CUE)
+			for i in 3:
+				var p = stem+dir*(7+i*8)
+				for side in [-1,1]:
+					draw_line(p,p-dir*8+dir.orthogonal()*7*side,GOLD,2,true)
+			draw_line(point+dir*7,stem-dir*6,IVORY,3,true)
+			draw_circle(point,4,SPARK,true,-1,true)
 		"crease":
 			var x = point.x
 			var fold = [Vector2(x-18,620),Vector2(x+2,578),Vector2(x+53,620)]
@@ -221,7 +262,30 @@ func warning():
 	if s.phase!="duel":
 		return
 	var t = timing.beat
-	if t<timing.pins[2]:
+	if timing.rain:
+		var progress = (t-timing.warn)/float(timing.drop-timing.warn)
+		for lane in timing.lanes:
+			var x = lane*2
+			var base = Color(CUE,.19 if not opts.contrast else .32)
+			draw_rect(Rect2(x-22,181,44,439),base)
+			for side in [-1,1]:
+				draw_dashed_line(Vector2(x+22*side,187),Vector2(x+22*side,616),
+					CORAL,2.5,11,true,true)
+			# A shrinking stroke and a descending chevron count down the release.
+			var y = 207 if opts.quiet else 199+progress*111
+			path([Vector2(x-14,y-13),Vector2(x,y+3),Vector2(x+14,y-13)],NIGHT,9)
+			path([Vector2(x-14,y-13),Vector2(x,y+3),Vector2(x+14,y-13)],SPARK,4)
+			line(x-22,615,x+22,615,RED,8)
+			line(x-21,615,x-21+42*progress,615,IVORY,4)
+	if s.boss and t<timing.pins[2]:
+		for i in 3:
+			if t>=timing.pins[i]: continue
+			var point = timing.targets[i]*2
+			draw_dashed_line(Vector2(1050,404),point,Color(CORAL,.8),2.4,12,true,true)
+			ring(point.x,point.y,17,NIGHT,6)
+			ring(point.x,point.y,17,CUE,3)
+			glint(point.x,point.y,8,SPARK)
+	elif t<timing.pins[2]:
 		var q = timing.target*2
 		if timing.aim:
 			draw_line(EYE,q,Color(NIGHT,.85),7,true)
@@ -241,7 +305,8 @@ func warning():
 
 func tracks():
 	var free = s.pinned>=0 and not s.borrowed
-	for x in [320,940]:
+	for track_x in h.game.tracks():
+		var x = 2*track_x
 		var escaped = free and x==s.print_x*2
 		var id = s.ids[s.pinned if escaped else s.selected]
 		var c = SPARK if escaped else (Color("64928e") if free else MINT)
@@ -273,11 +338,12 @@ func tracks():
 					print_track(id,point,30,Color(SPARK,1-dt/65.0),PI-.47*sign(x-640))
 			if abs(s.x-s.print_x)>32:
 				slab(Rect2(x-83,403,166,42),NIGHT,GOLD)
-				center(x,431,"Borrow here",21,IVORY,BOLD,147)
+				center(x,431,key("right" if x>feet.x else "left")+"   To the print",21,IVORY,BOLD,147)
 			else:
 				slab(Rect2(x-100,299,200,43),GOLD,IVORY)
 				center(x,327,key("use")+"   Borrow free",21,NIGHT,BOLD,181)
 	for e in s.events.slice(-10):
+		if timing.rain: break
 		if e.kind=="borrow" and s.t-e.tick<67:
 			slab(Rect2(465,188,350,42),NIGHT,MINT)
 			center(640,216,e.id.capitalize()+" answered   ·   No ink spent",21,MINT,BOLD,324)
@@ -322,18 +388,70 @@ func heart(x,y,live):
 
 func plates():
 	var x = 903
+	var count = 18 if s.boss else 15
+	var split = 9 if s.boss else 7
+	var width = 330.0/count
 	slab(Rect2(x-5,76,338,23),NIGHT,Color("c8a470"),5)
-	for i in 15:
+	for i in count:
 		var filled = i<s.hp
 		var shade = Color("bb5050") if filled else Color("243f4c")
-		var u = x+i*22
-		draw_rect(Rect2(u,80,20,15),shade)
-		cut([Vector2(u,80),Vector2(u+20,80),Vector2(u+15,91),Vector2(u,94)],
+		var u = x+i*width
+		draw_rect(Rect2(u,80,width-2,15),shade)
+		cut([Vector2(u,80),Vector2(u+width-2,80),Vector2(u+width-7,91),Vector2(u,94)],
 			CUE if filled else Color("314e5c"))
-		if filled: line(u+1,81,u+17,81,Color("ffb690"),1.4)
-	# The eighth broken plate changes the volley at the next breath.
-	lozenge(x+153,87,7,13,NIGHT)
-	lozenge(x+153,87,4,8,GOLD if s.hp>7 else MINT)
+		if filled: line(u+1,81,u+width-5,81,Color("ffb690"),1.4)
+	lozenge(x+split*width-1,87,7,13,NIGHT)
+	lozenge(x+split*width-1,87,4,8,GOLD if s.hp>split else MINT)
+
+func combat_hint():
+	var t = timing.beat
+	var text = "Bell closed" if s.boss else "Plate closed"
+	var col = PALE
+	var wave = false
+	var falling = false
+	for shot in s.shots:
+		if shot.kind in ["chime","crease"] and shot.x>s.x-14 and shot.x-s.x<158:
+			wave = true
+		if shot.kind in ["feather","drop"]:
+			falling = true
+	if timing.open:
+		text = "Bell open" if s.boss else "Plate open"
+		col = MINT
+		var right = s.x<550
+		if right != (s.facing>0):
+			text += "   ·   "+key("right" if right else "left")+"  Turn"
+		else:
+			text += "   ·   "+key("act")+"  Fire"
+		var portion = (timing.end-t)/float(timing.end-timing.start)
+		line(900,144,1232,144,Color("223e4e"),4)
+		line(900,144,900+332*portion,144,MINT,4)
+	elif timing.aim or t<timing.pins[2]+15:
+		text = "Quills" if s.boss else ("Held pin" if timing.aim else "Pins")
+		text += "   ·   Leave the target"
+		col = CORAL
+	if timing.rain or falling:
+		text = "Move out of the stripes" if timing.rain else "Dodge falling feathers" if s.boss else "Dodge falling pins"
+		if timing.open: text += "   ·   "+key("act")+"  Fire"
+		col = CORAL
+	if wave or (t>=timing.crouch and t<timing.crease):
+		text = ("Bell wave" if s.boss else "Floor crease")+"   ·   "+key("jump")+"  Jump"
+		col = CORAL
+	txt(1234,134,text,23,col,BOLD,354,2)
+	# Teach in the lane the player is watching. Withdraw the reminder once
+	# the player demonstrates the response. Never cover the actor or a target.
+	var hint = ""
+	if s.x>550 and timing.open and s.facing>0:
+		hint = key("left")+"   Face left to fire"
+	elif s.t<timing.pins[0] and absf(s.x-timing.target.x)<23:
+		hint = key("left")+" / "+key("right")+"   Leave the red target"
+	elif timing.open and s.hits==0:
+		hint = (key("right")+"   Face right" if s.facing<0 else
+			("Tap " if opts.toggle else "Hold ")+key("act")+"   Hit the glowing "+("bell" if s.boss else "plate"))
+	elif wave and s.grounded and s.y>300:
+		hint = key("jump")+"   Jump the "+("wave" if s.boss else "fold")
+	if hint and not timing.rain and age.get("borrow",200)>67 and age.get("unpin",200)>65:
+		slab(Rect2(453,189,374,42),NIGHT,col)
+		center(640,217,hint,22,IVORY,BOLD,346)
 
 func status():
 	draw_rect(Rect2(0,640,1280,80),NIGHT)
@@ -342,7 +460,7 @@ func status():
 	for i in 5: ink(53+i*38,99,32,MINT if i<s.ink else Color("32556a"))
 	txt(248,104,"Ink",22,MINT,BOLD)
 	if s.practice:
-		txt(42,151,"Practice   ·   Phase %d"%s.practice,20,GOLD,BOLD)
+		txt(42,151,"Practice   ·   Phase %d"%(1+(s.practice-1)%2),20,GOLD,BOLD)
 	elif s.challenge:
 		txt(42,151,"No memory",20,GOLD,BOLD)
 	else:
@@ -352,24 +470,13 @@ func status():
 				var what = event.id.capitalize()+"   +1 "+event.track.capitalize()
 				txt(42,line_y,what,21,MINT,BOLD,304)
 				line_y += 28
-	txt(1234,55,"Director Orra",41,IVORY,serif,350,2)
+	txt(1234,55,"Vesper" if s.boss else "Director Orra",41,IVORY,serif,350,2)
 	plates()
-	var t = timing.beat
-	var cue = "Plate closed"
-	var col = PALE
-	if timing.open:
-		cue = "Plate open   ·   Fire"
-		col = SPARK
-	elif timing.aim:
-		cue = "Held pin   ·   Move"
-		col = GOLD
-	elif t<timing.pins[2]+15:
-		cue = "Pin volley   ·   Dodge"
-		col = CORAL
-	elif t>=timing.crouch and t<timing.start:
-		cue = "Floor crease   ·   Jump"
-		col = CORAL
-	txt(1234,134,cue,23,col,BOLD,355,2)
+	combat_hint()
+	for i in 3:
+		pip(306+i*18,94,i<s.hits%3,MINT)
+	if age.get("damage",100)<49 and s.hits>0 and s.hits%3==0:
+		txt(300,127,"+1 ink" if s.ink<5 else "Full",17,MINT,BOLD)
 	if opts.captions:
 		var caption = ""
 		for e in s.events.slice(-10):
@@ -383,12 +490,15 @@ func status():
 				"heal": caption = "Heart restored"
 				"damage": caption = "Porcelain cracks"
 				"pin_card": caption = "Paper tears"
+				"quill","feather": caption = "Feathers whistle"
+				"chime": caption = "The bell tolls"
+				"drop": caption = "Pins fall"
 				"crease": caption = "Paper buckles"
 				"pin","delayed": caption = "Pin whistles"
 		if caption:
 			txt(1234,165,caption,20,CHALK,ITALIC,310,2)
 	var id = s.ids[s.selected]
-	var call = id.capitalize()+"   ·   "+ABILITIES[s.selected]
+	var call = ["High leap","Catch pins","Block hits"][s.selected]+"   ·   1 ink"
 	if s.pinned>=0 and not s.borrowed:
 		call = "Free   ·   "+s.ids[s.pinned].capitalize()+" on the print"
 	elif age.get("borrow",300)<112:
@@ -398,9 +508,9 @@ func status():
 	elif s.cd[s.selected]:
 		call = id.capitalize()+"   ·   %.1f s"%(s.cd[s.selected]/60.0)
 	elif s.ink==0:
-		call = "Out of ink   ·   Land 3 marks"
+		call = "No ink   ·   "+str(3-s.hits%3)+" hits to refill"
 	command(25,675,"use",call,311,h.game.can_borrow())
-	command(341,675,"act","Charcoal",179,h.autofire)
+	command(341,675,"act","Fire" if timing.open else "Charcoal",179,h.autofire or timing.open)
 	command(529,675,"jump","Jump",175)
 	command(712,675,"dash","Dash",171)
 	if s.dash_cd:
@@ -410,9 +520,19 @@ func status():
 
 func outcome():
 	var victory = s.phase=="won"
-	var header = "The press falls silent" if victory else "The page tears"
-	var story = "Orra unfastens the heron. The first tracks were their own." if victory else "Final hit    ·    "+s.last_hit
-	var hint = "A trail runs beneath the museum numbers." if victory else ("Jump the fold or fire from a ledge." if s.last_hit=="Floor crease" else "Leave the marked spot before the pins arrive.")
+	var header = "The page tears"
+	var story = "Final hit    ·    "+s.last_hit
+	var hint = "Move away from the target before the pins arrive."
+	if victory:
+		header = "The bells take flight" if s.boss else "The press falls silent"
+		story = "Vesper bows. Every bell answers with a pair of wings." if s.boss else "Orra unfastens the heron. The first tracks were their own."
+		hint = "The lost migration routes run beneath the catalogue numbers." if s.boss else "A second trail climbs to the Rookery. Your companions come too."
+	elif s.last_hit in ["Bell wave","Floor crease"]:
+		hint = key("jump")+"   Jump as the wave nears you, or land on a ledge."
+	elif s.last_hit in ["Feather rain","Falling pin"]:
+		hint = "Step between the striped lanes before the markers drop."
+	elif s.last_hit=="Bronze quill":
+		hint = "Change height after the fan locks on, or call Purl to catch it."
 	pane(Rect2(260,82,737,291))
 	center(628,155,header,58,IVORY,serif,671)
 	center(628,203,story,26,GOLD,ITALIC,676)
@@ -429,6 +549,6 @@ func outcome():
 		if gains:
 			msg = "   ·   ".join(gains)
 		center(628,326,msg,21,IVORY,BOLD,664)
-	command(262,677,"use","Try again" if s.practice else ("Camp" if victory else "Retry at camp"),258,true)
+	command(262,677,"use","Try again" if s.practice else (("Camp" if s.boss else "To the Rookery") if victory else "Retry at camp"),258,true)
 	command(560,677,"act","Title" if s.practice else "Plan another route",298)
 	command(891,677,"pause","Pause",210)
