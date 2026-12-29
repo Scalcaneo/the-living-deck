@@ -73,9 +73,9 @@ def test_windows(exe):
                  "replay.log", player=True)
     if "PASS • desktop replay" not in output:
         raise SystemExit("Windows replay did not reach the victory check.")
-    if "PASS • eleven scene cues" not in output:
+    if "PASS • thirteen scene cues" not in output or "PASS • Vesper" not in output:
         raise SystemExit("Windows replay did not reach every music cue.")
-    print("Passed Windows startup, mid-pin save, restore, victory and all eleven music cues.")
+    print("Passed Windows startup, mid-pin save, restore, both victories and all thirteen music cues.")
 
 
 def package(test):

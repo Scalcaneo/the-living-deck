@@ -15,7 +15,7 @@ fixture() {
     timeout 90 "$engine" "$@" --script "tests/$name.gd" -- --test 2>&1 | tee ".work/$name.log"
     if grep -q 'ERROR:' ".work/$name.log"; then exit 1; fi
 }
-for test_case in rules rules_replay cycle archive inputs session lesson motion cast walkthrough; do
+for test_case in rules rules_replay rookery cycle archive inputs session lesson motion cast walkthrough; do
     fixture "$test_case" --headless --fixed-fps 60
 done
 fixture sound --headless
@@ -25,7 +25,7 @@ for rate in 30 60 120; do
     if grep -q 'ERROR:' ".work/clock-$rate.log"; then exit 1; fi
 done
 if [[ ${1:-} == --art ]]; then
-    for test_case in fauna miniatures cast_plates cast_reference; do
+    for test_case in fauna miniatures vesper_art cast_plates cast_reference; do
         fixture "$test_case" --audio-driver Dummy
     done
 fi

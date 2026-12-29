@@ -66,7 +66,24 @@ func run(folder):
 	host.process_keys({"use":true})
 	for t in 170: host.process_keys({})
 	await photograph("intro","intro")
-	host.process_keys({"dash":true})
+	for i in 74: host.process_keys({"right":true})
+	host.process_keys({"use":true})
+	for i in 25: host.process_keys({})
+	await photograph("leap","intro")
+	for i in 38: host.process_keys({})
+	for i in 110: host.process_keys({"act":true})
+	await photograph("silk","intro")
+	host.process_keys({"next":true})
+	host.process_keys({"use":true})
+	for i in 160:
+		var pins = host.exercise.s.shots
+		var jump = not pins.is_empty() and pins[0].x-host.exercise.s.x<52
+		host.process_keys({"jump":jump})
+	host.process_keys({"use":true})
+	if host.book!="game":
+		push_error("Failed to learn the four journal actions")
+		quit(1)
+		return
 	for t in 27: host.process_keys({})
 	host.process_keys({"next":true})
 	await photograph("plan","plan")
@@ -87,7 +104,7 @@ func run(folder):
 			if interval[1]<=t and t<interval[2]:
 				input[interval[0]]=true
 		host.process_keys(input)
-		if t in [146,333,512,610,650,1215]:
+		if t in [146,333,512,610,650,877,1215]:
 			await photograph("duel-"+str(t),"delayed" if t>=540 else "duel")
 		if t==1215:
 			host.timeline=true
@@ -107,6 +124,40 @@ func run(folder):
 		push_error("Desktop replay diverged")
 		quit(1)
 		return
+	host.process_keys({"use":true})
+	if host.s.boss!=1 or host.s.phase!="camp" or host.s.mem.purl.guard!=2:
+		push_error("The party did not reach the Rookery with memories")
+		quit(1)
+		return
+	await photograph("rookery","camp")
+	host.process_keys({"use":true})
+	var flight = JSON.parse_string(FileAccess.get_file_as_string(folder+"/tests/vesper.json"))
+	for t in int(flight.result.ticks):
+		if t==598:
+			var suspended = host.s.duplicate(true)
+			if not host.persist():
+				push_error("Could not save the moving track")
+				quit(1)
+				return
+			host.cover()
+			host.resume(host.archive.read_slot("journey"))
+			if host.s!=suspended:
+				push_error("The moving print or marked lanes changed on resume")
+				quit(1)
+				return
+		var actions = {}
+		for interval in flight.inputs:
+			if interval[1]<=t and t<interval[2]: actions[interval[0]]=true
+		host.process_keys(actions)
+		if t in [26,136,239,298,580,1249,1299]:
+			await photograph("vesper-"+str(t),"tempest" if t>=924 else "vesper")
+	if host.s.phase!="won" or host.s.hearts!=4 or host.s.hits!=18:
+		push_error("Rookery replay diverged")
+		quit(1)
+		return
+	for t in 152: host.process_keys({})
+	await photograph("bells","won")
+	print("PASS • Vesper, checkpoint during feather rain, 18 marks and 4 hearts")
 	host.cover()
 	host.choose_menu("Practice")
 	host.choose_menu("First volley")
@@ -120,10 +171,10 @@ func run(folder):
 		host.process_keys({action:true})
 	await photograph("torn","torn")
 	if "--record" in OS.get_cmdline_user_args():
-		if cues.size()!=11:
+		if cues.size()!=13:
 			push_error("Missing music cue")
 			quit(1)
 			return
-		print("PASS • eleven scene cues playing in the desktop mixer")
+		print("PASS • thirteen scene cues playing in the desktop mixer")
 	print("PASS • desktop replay, mid-pin save and resume, 15 marks, 4 hearts, borrowed and returned")
 	host.shutdown()
