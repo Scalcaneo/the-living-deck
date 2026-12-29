@@ -27,8 +27,17 @@ func run():
 	check(score.scene("game",rules.s)=="tempest","Bell storm")
 	rules.s.delayed=false
 	check(score.scene("game",rules.s)=="vesper","Bell keeper")
-	rules.practice(1)
-	check(score.scene("game",rules.s)=="practice","Practice part")
+	var later = ["brine","flint","loom","prism","typhoon"]
+	for index in later.size():
+		rules.s.boss = index+2
+		for storm in [false, true]:
+			rules.s.delayed = storm
+			check(score.scene("game",rules.s)==later[index],"Battle cue "+later[index])
+		check(score.channels[later[index]].stream.get_length()>30,"Complete phrase "+later[index])
+	for phase in range(1,15):
+		rules.practice(phase)
+		check(score.scene("game",rules.s)=="practice","Practice part %d"%phase)
+	check(Music.CUES.size()==18,"Each scene has an assigned loop")
 	for id in Music.CUES:
 		var track = score.channels[id].stream
 		check(track.loop and track.get_length()>9,"Loop and length "+id)
@@ -45,15 +54,16 @@ func run():
 	check(abs(total-.36)<.0001,"Equal power at overlap")
 	score.mix("camp",.5,.6,true)
 	check(score.channels.camp.volume_linear<.20,"Pause ducks the music")
-	score.mix("camp",1,.6,false)
-	score.accent("warn")
-	score.mix("camp",.12,.6,false)
-	check(score.channels.camp.volume_linear<.43,"Leave space for the cue")
+	for kind in ["warn","signal","counter"]:
+		score.mix("camp",1,.6,false)
+		score.accent(kind)
+		score.mix("camp",.12,.6,false)
+		check(score.channels.camp.volume_linear<.43,"Leave space for "+kind)
 	score.mix("camp",1,0,false)
 	check(is_zero_approx(score.channels.camp.volume_linear),"Mute")
 	for voice in score.channels.values():
 		voice.stop()
 	score.free()
 	await create_timer(.2).timeout
-	print("Score • 13 local loops, cue selection, crossfades, ducking, mute. Failures ",failures)
+	print("Score • ",Music.CUES.size()," local loops, cue selection, crossfades, ducking, mute. Failures ",failures)
 	quit(1 if failures else 0)
