@@ -1,5 +1,5 @@
 extends SceneTree
-## End-to-end two-boss progression and targeted rookery collision checks.
+## Complete journal progression, two Vesper practice clocks and moving prints.
 const Game = preload("res://rules/game.gd")
 var failures := 0
 var checks := 0
@@ -44,41 +44,51 @@ func controls(record: Dictionary, t: int, longer := false) -> Dictionary:
 
 
 func journey() -> void:
-	var orra: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://tests/rules_purl.json"))
+	var stages := ["rules_purl", "vesper", "brine", "flint", "loom", "prism", "tempest"]
 	var game := Game.new()
 	game.place(2, 2)
 	game.start_route()
 	game.finish_route()
-	game.s.selected = 1
 	check(game.choose(1, "guard"), "mend unlocked at first camp")
-	game.start_duel()
-	check(not game.advance_boss(), "no early passage")
-	for t in int(orra.result.ticks):
-		game.tick(controls(orra,t))
-	check(game.s.phase == "won" and game.s.borrowed, "finish marsh with a borrowed companion")
-	var memories: Dictionary = game.s.mem.duplicate(true)
-	var awards: Dictionary = game.s.awards.duplicate(true)
-	var previous: int = game.s.encounter
-	check(game.advance_boss() and game.s.boss == 1 and game.s.phase == "camp", "second camp")
-	check(game.s.encounter == previous + 1 and game.s.ink == 3, "fresh award budget, same provisions")
-	check(game.s.choice.purl == "guard" and game.s.mem == memories and game.s.awards == awards,
-		"carry equipped response, memories and history")
-	game.start_duel()
-	for i in 2000:
-		if game.s.phase != "duel":
+	for boss in stages.size():
+		var file := "res://tests/%s.json" % stages[boss]
+		var demo: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(file))
+		var label: String = Game.Tour.NAMES[boss]
+		check(game.s.boss == boss and game.s.phase == "camp", "arrive at camp for " + label)
+		check(game.s.hp == Game.Tour.HP[boss] and game.s.seals == 0, "fresh defenses for " + label)
+		game.s.selected = int(demo.selected)
+		if boss == 1:
+			game.start_duel()
+			for i in 2000:
+				if game.s.phase != "duel":
+					break
+				game.tick()
+			check(game.s.phase == "lost" and not game.advance_boss(), "no passage after losing")
+			game.retry()
+			check(game.s.hp == 18 and game.s.hearts == 4 and game.s.ink == 3 and game.s.boss == 1,
+				"retry without fighting Orra again")
+			var replan := Game.new()
+			replan.s = game.s.duplicate(true)
+			replan.plan()
+			check(replan.s.boss == 1, "replanning retains the second boss")
+		game.start_duel()
+		check(not game.advance_boss(), "cannot skip " + label)
+		for t in int(demo.result.ticks):
+			game.tick(controls(demo, t))
+		check(game.s.phase == "won" and game.s.hearts == 4 and game.s.hits == demo.result.hits,
+			"finish without losing a heart against " + label)
+		if boss == 0:
+			check(game.s.borrowed, "finish marsh with a borrowed companion")
+		if boss == stages.size() - 1:
+			check(not game.advance_boss(), "no passage beyond the storm")
 			break
-		game.tick()
-	check(game.s.phase == "lost", "idle loses in the rookery")
-	game.retry()
-	check(game.s.hp == 18 and game.s.hearts == 4 and game.s.ink == 3 and game.s.boss == 1,
-		"retry without fighting Orra again")
-	game.start_duel()
-	for i in int(vesper.result.ticks):
-		game.tick(controls(vesper,i))
-	check(game.s.phase == "won" and game.s.hearts == 4 and game.s.hits == 18, "finish rookery")
-	check(not game.advance_boss(), "one forward passage per journal")
-	game.plan()
-	check(game.s.boss == 1, "replanning retains the second boss")
+		var memories: Dictionary = game.s.mem.duplicate(true)
+		var awards: Dictionary = game.s.awards.duplicate()
+		var previous: int = game.s.encounter
+		check(game.advance_boss(), "passage after " + label)
+		check(game.s.encounter == previous + 1 and game.s.ink == 3, "fresh award budget, same provisions")
+		check(game.s.choice.purl == "guard" and game.s.mem == memories and game.s.awards == awards,
+			"carry equipped response, memories and history from " + label)
 	game.reset()
 	check(game.s.boss == 0 and game.s.hp == 15, "new journey returns to marsh")
 
@@ -88,6 +98,7 @@ func rehearse(phase: int, longer: bool) -> void:
 	game.s.longer = longer
 	game.practice(phase)
 	var late := phase == 4
+	game.s.selected = 0 if late else int(vesper.selected)
 	var extra := 30 if longer else 0
 	check(game.s.hp == (9 if late else 18) and game.s.boss == 1, "practice entry")
 	var first := game.score()
@@ -117,33 +128,55 @@ func rehearse(phase: int, longer: bool) -> void:
 	if late:
 		expected.append(354 + extra * 4)
 	check(launches == expected and warnings == (54 + extra) * expected.size(), "full rain warnings")
-	check(game.s.phase == "won" and game.s.hearts == 4, "no-hit practice with charcoal alone")
+	check(game.s.phase == "won" and game.s.hearts == 4, "no-hit practice with the shell or leap")
 	check(game.s.awards.is_empty() and not game.advance_boss(), "practice isolated from the journal")
-	for boundary in [first.start - 1, first.start, first.end - 1, first.end]:
-		game.practice(phase)
-		game.s.t = boundary
-		game.s.shots = [{"kind":"mark", "x":530, "y":240, "vx":240, "vy":0}]
-		game.tick()
-		check(game.s.hits == int(boundary >= first.start and boundary < first.end), "opening boundary")
+	for sealed in [true, false]:
+		for boundary in [first.start - 1, first.start, first.end - 1, first.end]:
+			game.practice(phase)
+			game.s.t = boundary
+			game.s.seals = 0 if sealed else first.need
+			game.s.shots = [{"kind":"mark", "x":530, "y":240, "vx":240, "vy":0}]
+			game.tick()
+			var exposed: bool = not sealed and boundary >= first.start and boundary < first.end
+			check(game.s.hits == int(exposed), "sealed and unsealed opening boundaries")
 
 
 func moving_print() -> void:
 	for i in 3:
 		var game := Game.new()
 		game.s.boss = 1
-		game.s.selected = i
+		game.s.selected = int(vesper.selected)
 		game.start_route()
 		game.finish_route()
 		game.start_duel()
 		for t in 420:
-			game.tick(controls(vesper, t))
+			var input := controls(vesper, t)
+			if t == 400:
+				# Answer the first attack with Knell, then choose which card to pin.
+				input.next = i == 0
+				input.prev = i == 1
+			game.tick(input)
+		var pinned: Dictionary = game.s.duplicate(true)
 		check(game.s.pinned == i and game.s.pin_left == 462, "pin starts as the bell closes")
 		var start: int = game.s.print_x
 		for t in range(420, 651):
 			if game.s.print_x not in game.tracks():
 				check(false, "moving track and borrow position diverged")
 				break
-			game.tick(controls(vesper,t))
+			if t == 590 and i != 2:
+				# Standing on a different animal's print must not steal a
+				# selected, affordable counter during its active signal.
+				var crossing := Game.new()
+				crossing.s = game.s.duplicate(true)
+				crossing.s.x = game.s.print_x
+				crossing.tick({"use":true})
+				check(crossing.s.shield > 0 and crossing.s.seals == 1 and not crossing.s.borrowed,
+					"priority goes to Knell during a crush")
+			var input := controls(vesper,t)
+			if t == 421:
+				input.prev = i == 0
+				input.next = i == 1
+			game.tick(input)
 		check(start != game.s.print_x and game.s.pin_left == 231, "moving at mid-pin")
 		var resume := Game.new()
 		resume.s = bytes_to_var(var_to_bytes(game.s))
@@ -153,11 +186,19 @@ func moving_print() -> void:
 			resume.tick(input)
 		check(game.s == resume.s and game.s.pinned == -1, "moving print returns after replay")
 
-		# A separate fresh encounter tests the exact edge of a moving footprint.
-		game.retry()
-		game.start_duel()
-		for t in 420:
-			game.tick(controls(vesper,t))
+		# The same capture offers either a free call on the moving print
+		# or a more expensive rescue when crossing the arena is too risky.
+		game.s = pinned.duplicate(true)
+		for t in 6:
+			game.tick()
+		game.s.x = 300
+		game.s.ink = 1
+		game.tick({"use":true})
+		check(not game.s.borrowed and game.s.ink == 1, "one ink cannot rescue a pin")
+		game.s.ink += 1
+		game.tick({"use":true})
+		check(game.s.borrowed and game.s.ink == 0 and game.s.cd[i] == 299, "remote rescue costs two ink")
+		game.s = pinned
 		game.s.x = game.s.print_x + 33
 		check(not game.can_borrow(), "just outside moving print")
 		game.s.x -= 1
@@ -170,14 +211,20 @@ func moving_print() -> void:
 
 
 func interception() -> void:
-	for hazard in ["quill","feather","chime"]:
-		for index in [-1,1,2]:
-			var game := Game.new()
-			game.practice(3)
-			game.s.shots = [{"kind":hazard,"x":270,"y":294,"vx":0,"vy":0}]
-			game.s.selected = maxi(index,0)
-			game.tick({"use":index >= 0})
-			var hurt: bool = index < 0 or (hazard == "chime" and index == 1)
-			check(game.s.hearts == (3 if hurt else 4), "net catches feathers, shell stops all")
-			if hurt:
-				check(game.s.last_hit == Game.CAUSES[hazard], "named rookery damage")
+	var attacks := [
+		["quill", "feather", "chime"], ["pearl", "bubble"], ["magma", "cinder", "coal"],
+		["silk", "spindle"], ["glass", "facet"], ["bolt", "thunder"]]
+	for stage in attacks.size():
+		for hazard in attacks[stage]:
+			for index in [-1, 1, 2]:
+				var game := Game.new()
+				game.practice(3 + 2 * stage)
+				# Stay east of the mirror to measure a single incident ray.
+				game.s.x = 360
+				Game.Tour.bullet(game.s, hazard, game.s.x, game.s.y - 16, -240, 0)
+				game.s.selected = maxi(index, 0)
+				game.tick({"use":index >= 0})
+				var hurt: bool = index < 0 or (hazard == "chime" and index == 1)
+				check(game.s.hearts == (3 if hurt else 4), "animal interception for " + hazard)
+				if hurt:
+					check(game.s.last_hit == Game.CAUSES[hazard], "named damage for " + hazard)
