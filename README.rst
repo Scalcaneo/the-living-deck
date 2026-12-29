@@ -79,5 +79,7 @@ or ``python3 production/windows.py``. Packages are written to ``build/``.
 License
 -------
 
-See the `project license <LICENSE>`_ for permitted uses. The
-`credits <assets/CREDITS.txt>`_ list the engine and typeface notices.
+The `project license <LICENSE>`_ allows personal, noncommercial play and
+study only. Redistribution and commercial use require prior written
+permission. The `credits <assets/CREDITS.txt>`_ list the engine and
+typeface notices.
