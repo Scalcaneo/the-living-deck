@@ -17,6 +17,7 @@ func _init() -> void:
 	first_duel()
 	movement()
 	boss()
+	overhead_pins()
 	routes()
 	responses()
 	borrowing()
@@ -173,6 +174,47 @@ func boss() -> void:
 	for i in 68:
 		lane.tick({"act": true})
 	verify(lane.s.hits == 3 and lane.s.ink == 2, "right ledge lane and third hit ink")
+
+
+func overhead_pins() -> void:
+	for longer in [false,true]:
+		var game := Game.new()
+		game.s.longer = longer
+		game.practice(1)
+		verify(game.score().drop == -1, "first volley teaches a safe opening")
+		game.s.t = game.score().cycle
+		var strike := game.score()
+		verify(strike.warn == strike.start, "falling pins begin at the second opening")
+		for second in [false,true]:
+			game.practice(2 if second else 1)
+			if not second:
+				game.s.t = game.score().cycle
+			var cue := game.score()
+			game.s.t += cue.warn - 1
+			game.tick()
+			var planted: Dictionary = game.s.duplicate(true)
+			var lanes: Array = game.score().lanes.duplicate()
+			verify(lanes[0] == 270 and lanes.size() == (3 if second else 1), "lock current position")
+			for t in range(cue.warn,cue.drop):
+				var pose := game.score()
+				if not pose.rain or pose.lanes != lanes:
+					verify(false, "a falling pin changed target after its warning")
+					break
+				game.tick({"right": t < cue.warn + 13})
+			verify(not game.score().rain and cue.drop-cue.warn == (90 if longer else 60), "full lane warning")
+			var restore := Game.new()
+			restore.s = bytes_to_var(var_to_bytes(game.s))
+			game.tick()
+			verify(game.s.shots.size() == lanes.size(), "one drop per line")
+			for i in 49:
+				game.tick()
+			for i in 50:
+				restore.tick()
+			verify(game.s == restore.s and game.s.hearts == 4, "step between pins after reloading")
+			game.s = planted
+			for i in cue.drop - cue.warn + 50:
+				game.tick({"act": true})
+			verify(game.s.last_hit == "Falling pin" and game.s.hearts == 3, "shooting in place is unsafe")
 
 
 func routes() -> void:

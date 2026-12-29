@@ -12,7 +12,10 @@ const HEARTS := 4
 const INK_CAP := 5
 const PIN_ORIGIN := Vector2(530, 232)
 const TRACKS := [160, 470]
-const CAUSES := {"pin": "Pin", "delayed": "Delayed pin", "crease": "Floor crease"}
+const CAUSES := {
+	"pin": "Pin", "delayed": "Delayed pin", "crease": "Floor crease",
+	"drop": "Falling pin"
+}
 
 var s: Dictionary
 
@@ -179,7 +182,7 @@ func practice(phase := 1) -> void:
 
 func _spawn() -> void:
 	s.merge({
-		"t": 0, "events": [], "pending": {}, "shots": [],
+		"t": 0, "events": [], "pending": {}, "shots": [], "lanes": [],
 		"x": 270.0, "y": FLOOR_Y, "facing": 1, "vx": 0.0, "vy": 0.0,
 		"grounded": true, "grace": 0, "jump_buf": 0, "dash_buf": 0, "use_buf": 0, "act_buf": 0,
 		"hearts": HEARTS, "ink": s.route_ink, "hp": 7 if s.practice == 2 else 15,
@@ -214,23 +217,41 @@ func score() -> Dictionary:
 	var extra := 30 if s.longer else 0
 	var cycle := 540 + extra * 2
 	var beat: int = s.t % cycle
+	# Teach the first opening in peace. Afterward Orra pins the place Lio
+	# was standing as the plate opened, leaving time to step to either side.
+	var warn := 300 + extra * 2 if s.t >= cycle or s.practice == 2 else -1
+	var drop := warn + 60 + extra if warn >= 0 else -1
 	return {
 		"cycle": cycle, "beat": beat, "delayed": s.delayed,
 		"pins": [60 + extra, 87 + extra, (156 if s.delayed else 114) + extra],
 		"aim": s.delayed and beat >= 114 + extra and beat < 156 + extra,
 		"target": s.target, "crouch": 180 + extra, "crease": 246 + extra * 2,
 		"start": 300 + extra * 2, "end": 480 + extra * 2,
-		"open": beat >= 300 + extra * 2 and beat < 480 + extra * 2
+		"open": beat >= 300 + extra * 2 and beat < 480 + extra * 2,
+		"warn": warn, "drop": drop, "rain": beat >= warn and beat < drop, "lanes": s.lanes
 	}
 
 
 func _attack(timing: Dictionary) -> void:
-	if timing.beat in timing.pins:
+	if timing.beat == timing.drop:
+		for x in timing.lanes:
+			_fire("drop", x, 92, 0, 290)
+	elif timing.beat in timing.pins:
 		var kind := "delayed" if s.delayed and timing.beat == timing.pins[2] else "pin"
 		var v: Vector2 = PIN_ORIGIN.direction_to(s.target) * 130
 		_fire(kind, PIN_ORIGIN.x, PIN_ORIGIN.y, v.x, v.y)
 	elif timing.beat == timing.crease:
 		_fire("crease", 530, 300, -150, 0)
+
+
+func _lock_lanes() -> void:
+	var x := roundi(s.x)
+	s.lanes = [x]
+	if s.delayed:
+		for side in [-1,1]:
+			var flank: int = x + side * 66
+			if flank >= 24 and flank <= 616:
+				s.lanes.append(flank)
 
 
 func _fire(kind: String, x: float, y: float, vx: float, vy: float) -> void:
@@ -449,6 +470,10 @@ func _cleanup(timing: Dictionary) -> void:
 		s.delayed = s.hp < 8
 	if beat == 0 or (s.delayed and beat == timing.pins[2] - 42):
 		s.target = Vector2(s.x, s.y - 16)
+	if beat == timing.warn:
+		_lock_lanes()
+	elif beat == timing.drop + 1:
+		s.lanes = []
 	if s.pin_left > 0:
 		s.pin_left -= 1
 		if not s.pin_left:
