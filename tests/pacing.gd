@@ -56,12 +56,19 @@ func drive():
 
 
 func measure(scene: String):
-	var duel = scene == "duel"
-	if duel:
+	var duel = scene != "cover"
+	if scene == "Vesper":
+		host.choose_menu("Vesper  ·  Storm")
+		driving = true
+	elif duel:
 		# Begin the journey, turn the page, choose Purl and enter the duel.
 		for action in ["use", "dash", "next", "act", "use"]:
 			host.process_keys({action: true})
 		driving = true
+	if duel and host.s.practice != (4 if scene == "Vesper" else 0):
+		push_error("Unexpected encounter during " + scene)
+		failed = true
+		return
 	var start_tick = Engine.get_physics_frames()
 	while Engine.get_physics_frames() < start_tick + WARM_UP_TICKS:
 		await RenderingServer.frame_post_draw
@@ -122,7 +129,8 @@ func run(folder):
 	print("Renderer %s, vsync %s" % [RenderingServer.get_current_rendering_method(), DisplayServer.window_get_vsync_mode()])
 	print("Warming up ", root.size)
 	await measure("cover")
-	await measure("duel")
+	await measure("Orra")
+	await measure("Vesper")
 	if failed:
 		quit(1)
 	else:
