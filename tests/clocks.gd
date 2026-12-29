@@ -13,7 +13,7 @@ func _init():
 
 func run():
 	var runs = []
-	for id in ["rules_purl","vesper"]:
+	for id in ["rules_purl","vesper","brine","flint","loom","prism","tempest"]:
 		runs.append(JSON.parse_string(FileAccess.get_file_as_string("res://tests/"+id+".json")))
 	var host = preload("res://main.tscn").instantiate()
 	root.add_child(host)
@@ -28,6 +28,9 @@ func run():
 		for demo in runs:
 			if host.s.phase=="won":
 				host.process_keys({"use":true})
+				for step in 3:
+					if host.s.selected==int(demo.selected): break
+					host.process_keys({"next":true})
 				host.process_keys({"use":true})
 			if host.s.phase!="duel" or host.s.boss!=int(demo.get("boss",0)):
 				push_error("Unexpected encounter")
@@ -62,7 +65,7 @@ func run():
 				push_error("Scheduler mismatch or failed finish")
 				quit(1)
 				return
-			print("PASS • %s, %d fps at %d%%, %d frames, %d physics callbacks, identical state at every tick" % ["Vesper" if host.s.boss else "Orra",rate,75 if slow else 100,frames,calls])
+			print("PASS • %s, %d fps at %d%%, %d frames, %d physics callbacks, identical state at every tick" % [host.Game.Tour.NAMES[host.s.boss],rate,75 if slow else 100,frames,calls])
 	for file in ["journey","journey.bak"]:
 		DirAccess.remove_absolute(host.archive.base+file)
 	quit()

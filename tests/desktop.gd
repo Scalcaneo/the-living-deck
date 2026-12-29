@@ -1,5 +1,5 @@
 extends SceneTree
-## Drive a packaged Linux or Windows executable through the same complete duel.
+## Drive a packaged Linux or Windows executable through the same complete expedition.
 var host
 var output:String
 var fixture_prefix:String
@@ -104,7 +104,7 @@ func run(folder):
 			if interval[1]<=t and t<interval[2]:
 				input[interval[0]]=true
 		host.process_keys(input)
-		if t in [146,333,512,610,650,877,1215]:
+		if t in [55,108,146,333,512,610,650,877,1215]:
 			await photograph("duel-"+str(t),"delayed" if t>=540 else "duel")
 		if t==1215:
 			host.timeline=true
@@ -158,8 +158,62 @@ func run(folder):
 	for t in 152: host.process_keys({})
 	await photograph("bells","won")
 	print("PASS • Vesper, checkpoint during feather rain, 18 marks and 4 hearts")
+	var names = ["brine","flint","loom","prism","tempest"]
+	for stage in names.size():
+		var id = names[stage]
+		var music = "typhoon" if id=="tempest" else id
+		var record = JSON.parse_string(FileAccess.get_file_as_string(folder+"/tests/"+id+".json"))
+		host.process_keys({"use":true})
+		if host.s.boss!=stage+2 or host.s.phase!="camp":
+			push_error("Camp not reached for "+id)
+			quit(1)
+			return
+		while host.s.selected!=record.selected:
+			host.process_keys({"next":true})
+		if stage==4: await photograph("spire","camp")
+		host.process_keys({"use":true})
+		var peak = 0
+		var late = false
+		for t in int(record.result.ticks):
+			if t==188:
+				var saved = host.s.duplicate(true)
+				if not host.persist():
+					push_error("Cannot save "+id)
+					quit(1)
+					return
+				host.cover()
+				host.resume(host.archive.read_slot("journey"))
+				if saved!=host.s:
+					push_error("Save diverged for "+id)
+					quit(1)
+					return
+			var buttons = {}
+			for interval in record.inputs:
+				if interval[1]<=t and t<interval[2]: buttons[interval[0]]=true
+			host.process_keys(buttons)
+			peak=maxi(peak,host.s.shots.size())
+			late=late or host.s.delayed
+			if t in [68,157,247,303,338,507,712]:
+				await photograph(id+"-"+str(t),music)
+			if t==67 and stage==4:
+				host.prefs.large=true
+				host.prefs.contrast=true
+				host.prefs.quiet=true
+				await photograph("storm-comfort",music)
+				host.prefs.large=false
+				host.prefs.contrast=false
+				host.prefs.quiet=false
+		if host.s.phase!="won" or host.s.hearts!=4 or host.s.t!=record.result.ticks or not late:
+			push_error("%s diverged at tick %d, phase %s, hearts %d, second phase %s"%[id,host.s.t,host.s.phase,host.s.hearts,late])
+			quit(1)
+			return
+		for t in 130: host.process_keys({})
+		await photograph(id+"-won","won")
+		print("PASS • %s restored, both phases, %d projectiles at peak, no hits"%[id,peak])
 	host.cover()
 	host.choose_menu("Practice")
+	host.cursor=host.rows().size()-2
+	await photograph("drills","cover")
 	host.choose_menu("First volley")
 	await photograph("practice","practice")
 	for t in 3600:
@@ -171,10 +225,10 @@ func run(folder):
 		host.process_keys({action:true})
 	await photograph("torn","torn")
 	if "--record" in OS.get_cmdline_user_args():
-		if cues.size()!=13:
+		if cues.size()!=18:
 			push_error("Missing music cue")
 			quit(1)
 			return
-		print("PASS • thirteen scene cues playing in the desktop mixer")
+		print("PASS • eighteen scene cues playing in the desktop mixer")
 	print("PASS • desktop replay, mid-pin save and resume, 15 marks, 4 hearts, borrowed and returned")
 	host.shutdown()
