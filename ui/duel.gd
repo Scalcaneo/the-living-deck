@@ -25,6 +25,13 @@ func battlefield():
 		bell_keeper()
 	else:
 		director()
+	if timing.window and not timing.open and s.phase=="duel":
+		for i in 3:
+			var y = 483+29*i
+			line(1034,y+18,1166,y-18,NIGHT,12)
+			line(1034,y+18,1166,y-18,CORAL,5)
+		slab(Rect2(1043,492,114,39),NIGHT,CORAL)
+		center(1100,519,"Sealed",23,IVORY,BOLD,103)
 	warning()
 	tracks()
 	seal_attack()
@@ -82,6 +89,8 @@ func bell_keeper():
 	var smooth = Owl.phase(timing.beat-h.motion.time_back,extra)
 	var pose = sample[0]
 	var progress = smooth[1] if smooth[0]==pose else sample[1]
+	if pose=="open" and not timing.open:
+		pose = "idle"
 	if s.phase=="won":
 		pose = "defeat"
 		progress = page_time/144.0

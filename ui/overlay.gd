@@ -109,6 +109,7 @@ func menu_page():
 		center(640,top+height-31,"%s   Select       ·       %s   Back" % [key("use"),key("pause")],18,PALE,BOLD,567)
 
 func fan():
+	var warning_state = h.game.score()
 	badge(429,83,key("prev"),IVORY,NIGHT,1)
 	badge(851,83,key("next"),IVORY,NIGHT,1)
 	hit(Rect2(390,41,77,87),"prev")
@@ -117,6 +118,14 @@ func fan():
 		var x = 640+108*(i-1)
 		var y = get_parent().cards[i].position.y
 		hit(Rect2(x-46,y-61,92,122),"select"+str(i))
+		if i==warning_state.animal:
+			var cue = GOLD if warning_state.ready else MINT
+			var pos = get_parent().cards[i].position
+			var radius = 53 if s.selected==i else 47
+			for side in [-1,1]:
+				var off = Vector2(side*radius,0)
+				path([pos+off+Vector2(-side*5,-12),pos+off, pos+off+Vector2(-side*5,12)],NIGHT,8)
+				path([pos+off+Vector2(-side*5,-12),pos+off, pos+off+Vector2(-side*5,12)],cue,4)
 		if s.pinned==i and not s.borrowed:
 			draw_line(Vector2(x-14,y-2),Vector2(x+18,y-48),NIGHT,9,true)
 			line(x-14,y-2,x+18,y-48,IVORY,4)

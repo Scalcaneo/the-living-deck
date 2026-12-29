@@ -73,9 +73,49 @@ func danger_bead(point,dir,shot):
 		ring(point.x,point.y,radius,IVORY,1.8)
 		draw_circle(point+Vector2(-6,-6),2.4,Color.WHITE,true,-1,true)
 
+func launch_cues():
+	# Preview the same clock and lanes the simulation will actually emit.
+	var late = int(s.delayed)
+	var extra = 30 if s.longer else 0
+	var lead = 24+int(extra/2)
+	for dt in range(1,lead+1):
+		var beat = timing.beat+dt
+		if beat>=timing.end-16: break
+		var t = Tour.barrage_tick(s.boss,beat,extra)
+		if t<0: continue
+		var f = 1.0-float(dt)/lead
+		if s.boss==4 and t%(67-late*9)==26:
+			var loom = Tour.shuttle(t,late,int(s.t/timing.cycle))
+			var x = 21 if loom.west else 1259
+			var y = loom.gap*2
+			line(x,218,x,y-72,CORAL,4)
+			line(x,y+72,x,617,CORAL,4)
+			for side in [-1,1]:
+				line(x-12,y+side*69,x+12,y+side*69,MINT,4)
+			var d = 1 if loom.west else -1
+			for k in 3:
+				var mid = x+d*(8+k*15)
+				path([Vector2(mid,y-11),Vector2(mid+9*d,y),Vector2(mid,y+11)],MINT,3)
+		elif s.boss==4 and t%77==46:
+			for x in [316,964]:
+				ring(x,210,19-10*f,GLASS,3)
+				glint(x,210,10,IVORY)
+		elif (s.boss==5 and t%84==40) or (s.boss==6 and late and t%101==61) or (s.boss==3 and late and t%84==27):
+			var y = {3:284,5:354,6:252}[s.boss]
+			draw_arc(Vector2(8,y),44-23*f,-PI/2,PI/2,16,CORAL,3,true)
+			glint(18,y,13,SPARK)
+		elif s.boss==3 and t%80==32:
+			for j in 5:
+				var x = 924-45*j
+				path([Vector2(x+10,588),Vector2(x,599),Vector2(x+10,610)],CORAL,3)
+		elif s.boss==2 and t%(36-late*6)==19:
+			ring(1030,440,33-24*f,GOLD,2.5)
+
 func seal_attack():
 	if s.phase!="duel":
 		return
+	if s.boss>=2:
+		launch_cues()
 	if s.boss==5:
 		for y in range(240,609,44):
 			lozenge(640,y,4,12,Color(MINT,.7))
@@ -158,7 +198,10 @@ func deck_cue():
 		text = "Seal missed   ·   Try again next wave"
 		col = CORAL
 	elif timing.open:
-		text = key("act")+"   Fire at the green core"
+		if (s.x<550)!=(s.facing>0):
+			text = key("right" if s.x<550 else "left")+"   Turn then fire with "+key("act")
+		else:
+			text = key("act")+"   Fire at the green core"
 		col = MINT
 		meter = float(timing.end-timing.beat)/(timing.end-timing.start)
 	elif timing.beat>=timing.end:

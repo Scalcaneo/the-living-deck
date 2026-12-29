@@ -86,11 +86,30 @@ static func fan(s:Dictionary,kind:String,source:Vector2,aim:Vector2,count:int,sp
 		var v := Vector2.from_angle(angle+spread*(i-(count-1)*.5))*speed
 		bullet(s,kind,source.x,source.y,v.x,v.y)
 
+static func barrage_tick(boss:int, beat:int, extra:int) -> int:
+	var t := beat
+	# Extra anticipation buys time for the next call. Projectiles in flight
+	# continue moving, but the enemies cannot fire extra volleys in that time.
+	if extra:
+		for i in BEATS[boss].size():
+			var rest:int = 0 if i==0 else BEATS[boss][i-1]+1
+			if t<rest:
+				break
+			if t<rest+extra:
+				return -1
+			t-=extra
+	return t
+
+static func shuttle(t:int,late:int,n:int) -> Dictionary:
+	var pace := 67-late*9
+	var pass_id := int(t/pace)+n
+	return {"west":pass_id%2==1,"gap":[246,293,210,268][pass_id%4]}
+
 static func volley(s:Dictionary, timing:Dictionary) -> void:
 	var extra := 30 if s.longer else 0
 	var b:int = timing.beat
 	var late:int = int(s.delayed)
-	var t:int = b
+	var t := barrage_tick(s.boss,b,extra)
 	var n:int = s.t/timing.cycle
 	var origin := Vector2(515,224)
 	var eye := Vector2(s.x,s.y-16)
@@ -101,16 +120,8 @@ static func volley(s:Dictionary, timing:Dictionary) -> void:
 		for x in s.lanes:
 			for i in 4:
 				bullet(s,"magma",x,308,0,-248-69*i)
-	# Extra anticipation buys time for the next call. Projectiles in flight
-	# continue moving, but the enemies cannot fire extra volleys in that time.
-	if extra:
-		for i in BEATS[s.boss].size():
-			var rest:int = 0 if i==0 else BEATS[s.boss][i-1]+1
-			if t<rest:
-				break
-			if t<rest+extra:
-				return
-			t-=extra
+	if t<0:
+		return
 	match s.boss:
 		2:
 			# Rows of buoyant pearls fall back under gravity and skip along the reef.
@@ -133,9 +144,9 @@ static func volley(s:Dictionary, timing:Dictionary) -> void:
 			# leaves a different opening, with an aimed weft between curtains.
 			var pace := 67-late*9
 			if t%pace==26:
-				var pass_id := int(t/pace)+n
-				var west := pass_id%2==1
-				var gap:float = [246,293,210,268][pass_id%4]
+				var pass_info := shuttle(t,late,n)
+				var west:bool = pass_info.west
+				var gap:float = pass_info.gap
 				for i in 11:
 					var y := 108+20*i
 					if absf(y-gap)>36:
