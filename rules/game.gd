@@ -11,10 +11,12 @@ const LEDGE_Y := 264.0
 const HEARTS := 4
 const INK_CAP := 5
 const PIN_ORIGIN := Vector2(530, 232)
+const QUILL_ORIGIN := Vector2(525, 202)
 const TRACKS := [160, 470]
 const CAUSES := {
 	"pin": "Pin", "delayed": "Delayed pin", "crease": "Floor crease",
-	"drop": "Falling pin"
+	"drop": "Falling pin", "quill": "Bronze quill", "feather": "Feather rain",
+	"chime": "Bell wave"
 }
 
 var s: Dictionary
@@ -28,7 +30,7 @@ func reset(challenge := false, initial_seed := 1509) -> void:
 	s = {
 		"version": VERSION, "seed": initial_seed, "rng_state": 0,
 		"ids": IDS.duplicate(), "stops": [1, 3, 5], "selected": 0,
-		"challenge": challenge, "longer": false, "practice": 0,
+		"challenge": challenge, "longer": false, "practice": 0, "boss": 0,
 		"encounter": 0, "phase": "", "awards": {}, "pending": {},
 		"mem": {}, "choice": {}, "events": [], "serial": 0
 	}
@@ -173,23 +175,39 @@ func start_duel() -> void:
 		s.phase = "duel"
 
 
+func advance_boss() -> bool:
+	if s.practice or s.boss != 0 or s.phase != "won":
+		return false
+	# Keep the same expedition's supplies but give the rookery its own
+	# award budget. A retry still draws from the current encounter.
+	s.boss = 1
+	s.encounter += 1
+	retry()
+	return true
+
+
 func practice(phase := 1) -> void:
-	s.practice = clampi(phase, 1, 2)
+	s.practice = clampi(phase, 1, 4)
+	s.boss = int(s.practice >= 3)
 	s.route_ink = INK_CAP
 	_spawn()
 	s.phase = "duel"
 
 
 func _spawn() -> void:
+	var enraged: bool = s.practice in [2,4]
+	var hp := 9 if enraged else 18
+	if not s.boss:
+		hp = 7 if enraged else 15
 	s.merge({
 		"t": 0, "events": [], "pending": {}, "shots": [], "lanes": [],
 		"x": 270.0, "y": FLOOR_Y, "facing": 1, "vx": 0.0, "vy": 0.0,
 		"grounded": true, "grace": 0, "jump_buf": 0, "dash_buf": 0, "use_buf": 0, "act_buf": 0,
-		"hearts": HEARTS, "ink": s.route_ink, "hp": 7 if s.practice == 2 else 15,
+		"hearts": HEARTS, "ink": s.route_ink, "hp": hp,
 		"push": 0, "invuln": 0, "dash": 0, "dash_cd": 0, "hits": 0, "last_hit": "",
 		"act_cd": 0, "cd": [0, 0, 0], "shield": 0, "blocks": 0, "net": 0,
 		"launch": 0, "double_jump": false, "healed": false,
-		"barrier": 0, "bx": 0.0, "by": 0.0, "delayed": s.practice == 2,
+		"barrier": 0, "bx": 0.0, "by": 0.0, "delayed": enraged,
 		"target": Vector2(270, FLOOR_Y - 16), "pin_at": -1, "pinned": -1,
 		"pin_left": 0, "borrowed": false, "print_x": -1
 	}, true)
@@ -215,6 +233,8 @@ func tick(input := {}) -> void:
 
 func score() -> Dictionary:
 	var extra := 30 if s.longer else 0
+	if s.boss:
+		return _rookery_score(extra)
 	var cycle := 540 + extra * 2
 	var beat: int = s.t % cycle
 	# Teach the first opening in peace. Afterward Orra pins the place Lio
@@ -232,10 +252,44 @@ func score() -> Dictionary:
 	}
 
 
+func _rookery_score(extra: int) -> Dictionary:
+	var cycle := 462 + extra * 3
+	var beat: int = s.t % cycle
+	var start := 282 + extra * 3
+	var end := 420 + extra * 3
+	# Vesper spreads three quills around the locked point. Show the actual
+	# endpoints so a turned-away or jumping Lio can still read the fan.
+	var center: Vector2 = s.target
+	var span := 92 if s.delayed else 56
+	var targets := [center, center - Vector2(span,0), center + Vector2(span,0)]
+	var warn := 108 + extra
+	var drop := 162 + extra * 2
+	if s.delayed and beat >= start:
+		warn = start + 18
+		drop = warn + 54 + extra
+	return {
+		"cycle": cycle, "beat": beat, "delayed": s.delayed,
+		"pins": [54 + extra, 78 + extra, 102 + extra], "aim": beat < 54 + extra,
+		"target": center, "targets": targets, "crouch": 195 + extra * 2,
+		"crease": 255 + extra * 3, "start": start, "end": end,
+		"open": beat >= start and beat < end,
+		"warn": warn, "drop": drop, "rain": beat >= warn and beat < drop, "lanes": s.lanes
+	}
+
+
 func _attack(timing: Dictionary) -> void:
 	if timing.beat == timing.drop:
 		for x in timing.lanes:
-			_fire("drop", x, 92, 0, 290)
+			_fire("feather" if s.boss else "drop", x, 92, 0, 290)
+	elif s.boss:
+		var index: int = timing.pins.find(timing.beat)
+		if index >= 0:
+			var v := QUILL_ORIGIN.direction_to(timing.targets[index]) * (198 if s.delayed else 174)
+			if v.is_zero_approx():
+				v = Vector2.DOWN * 174
+			_fire("quill", QUILL_ORIGIN.x, QUILL_ORIGIN.y, v.x, v.y)
+		elif timing.beat == timing.crease:
+			_fire("chime", 530, 300, -222 if s.delayed else -190, 0)
 	elif timing.beat in timing.pins:
 		var kind := "delayed" if s.delayed and timing.beat == timing.pins[2] else "pin"
 		var v: Vector2 = PIN_ORIGIN.direction_to(s.target) * 130
@@ -247,9 +301,10 @@ func _attack(timing: Dictionary) -> void:
 func _lock_lanes() -> void:
 	var x := roundi(s.x)
 	s.lanes = [x]
-	if s.delayed:
+	var flanks := (2 if s.delayed else 1) if s.boss else int(s.delayed)
+	for i in range(1,flanks+1):
 		for side in [-1,1]:
-			var flank: int = x + side * 66
+			var flank: int = x + side * i * (54 if s.boss else 66)
 			if flank >= 24 and flank <= 616:
 				s.lanes.append(flank)
 
@@ -326,8 +381,15 @@ func _motion() -> void:
 		shot.y += shot.vy / HZ
 
 
+func tracks() -> Array:
+	if not s.boss:
+		return TRACKS
+	var offset := roundi(36.0 * sin(TAU * (s.t % 300) / 300.0))
+	return [TRACKS[0] + offset, TRACKS[1] - offset]
+
+
 func track() -> int:
-	for location in TRACKS:
+	for location in tracks():
 		if absf(s.x - location) <= 32:
 			return location
 	return -1
@@ -392,7 +454,7 @@ func _contacts() -> Array:
 func _threat(shot: Dictionary, remaining: Array, contacts: Array) -> bool:
 	var point := Vector2(shot.x, shot.y)
 	var center := Vector2(s.x, s.y - 16)
-	if shot.kind == "crease":
+	if shot.kind in ["crease", "chime"]:
 		if absf(s.x - shot.x) > 14:
 			return false
 		if s.y <= FLOOR_Y - 20:
@@ -445,7 +507,7 @@ func _damage(contacts: Array, vulnerable: bool) -> void:
 		elif s.invuln == 0:
 			s.hearts -= 1
 			s.invuln = 72
-			if shot.kind != "crease":
+			if shot.kind not in ["crease","chime"]:
 				s.push = -12 if shot.vx <= 0 else 12
 			s.last_hit = CAUSES[shot.kind]
 			_event("hit", s.last_hit)
@@ -467,14 +529,16 @@ func _cleanup(timing: Dictionary) -> void:
 		return
 	var beat: int = s.t % timing.cycle
 	if beat == 0:
-		s.delayed = s.hp < 8
-	if beat == 0 or (s.delayed and beat == timing.pins[2] - 42):
+		s.delayed = s.hp <= (9 if s.boss else 7)
+	if beat == 0 or (not s.boss and s.delayed and beat == timing.pins[2] - 42):
 		s.target = Vector2(s.x, s.y - 16)
 	if beat == timing.warn:
 		_lock_lanes()
 	elif beat == timing.drop + 1:
 		s.lanes = []
 	if s.pin_left > 0:
+		if s.boss:
+			s.print_x = tracks()[int(s.print_x > 320)]
 		s.pin_left -= 1
 		if not s.pin_left:
 			_event("unpin", IDS[s.pinned])
@@ -486,7 +550,7 @@ func _cleanup(timing: Dictionary) -> void:
 		var rng := RandomNumberGenerator.new()
 		rng.seed = s.seed
 		rng.state = s.rng_state
-		s.print_x = TRACKS[rng.randi_range(0, 1)]
+		s.print_x = tracks()[rng.randi_range(0, 1)]
 		s.rng_state = rng.state
 		_event("pin_card", IDS[s.pinned], s.print_x, FLOOR_Y)
 
