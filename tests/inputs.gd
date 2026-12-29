@@ -6,13 +6,12 @@ var pad = false
 func _init():
 	run.call_deferred()
 
-func tap(action):
+func tap(action,frames=2):
 	var e = InputMap.action_get_events(action)[1 if pad else 0].duplicate()
 	e.device=0
 	e.pressed=true
 	Input.parse_input_event(e)
-	await physics_frame
-	await physics_frame
+	for i in frames: await physics_frame
 	e=e.duplicate()
 	e.pressed=false
 	Input.parse_input_event(e)
@@ -31,7 +30,28 @@ func run():
 		host.cover()
 		await tap("use")
 		assert(host.book=="intro")
-		await tap("dash")
+		await tap("right",74)
+		assert(host.exercise.can_borrow())
+		await tap("use")
+		assert(host.exercise.s.launch>0)
+		await tap("pause")
+		var pose = host.exercise.s.duplicate(true)
+		for i in host.rows().find("Save and return"): await tap("down")
+		await tap("use")
+		assert(host.saved.lesson==pose and host.menu=="cover")
+		await tap("use")
+		assert(host.book=="intro" and host.exercise.s.launch>0)
+		for i in 64: await physics_frame
+		await tap("act",114)
+		assert(host.exercise.s.hits==3)
+		await tap("next")
+		await tap("use")
+		assert(host.exercise.s.net>0 and host.exercise.s.ink==0)
+		for i in 87: await physics_frame
+		await tap("jump")
+		for i in 51: await physics_frame
+		await tap("use")
+		assert(host.book=="game" and host.s.phase=="plan")
 		await tap("right")
 		await tap("next")
 		assert(host.s.selected==1 and host.s.stops[0]==2)
@@ -54,7 +74,7 @@ func run():
 		assert(host.menu=="cover" and host.saved.state==state)
 		await tap("use")
 		assert(host.s.t>state.t and host.s.t<state.t+6 and host.s.net)
-		print("PASS • %s events, mid-dash save, menu navigation and resume"%("Pad" if pad else "Keyboard"))
+		print("PASS • %s events, lesson, mid-leap and mid-dash save, menu navigation and resume"%("Pad" if pad else "Keyboard"))
 	for slot in ["journey","options","practice"]:
 		for ext in ["",".bak"]:
 			DirAccess.remove_absolute(host.archive.base+slot+ext)

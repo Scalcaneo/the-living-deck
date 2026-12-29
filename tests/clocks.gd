@@ -12,7 +12,9 @@ func _init():
 	run.call_deferred()
 
 func run():
-	var demo = JSON.parse_string(FileAccess.get_file_as_string("res://tests/rules_purl.json"))
+	var runs = []
+	for id in ["rules_purl","vesper"]:
+		runs.append(JSON.parse_string(FileAccess.get_file_as_string("res://tests/"+id+".json")))
 	var host = preload("res://main.tscn").instantiate()
 	root.add_child(host)
 	host.set_physics_process(false)
@@ -21,38 +23,46 @@ func run():
 	for slow in [false,true]:
 		host.prefs.slow=slow
 		host.start_journey(false)
-		for key in ["dash","next","act","dash"]:
+		for key in ["dash","next","act","use"]:
 			host.process_keys({key:true})
-		var reference = preload("res://rules/game.gd").new()
-		reference.s=host.s.duplicate(true)
-		await physics_frame
-		var start = Engine.get_process_frames()
-		var tick = Engine.get_physics_frames()
-		var repeated = false
-		while host.s.phase=="duel" and host.s.t<int(demo.result.ticks):
-			var actions={}
-			for e in demo.inputs:
-				if e[1]<=host.s.t and host.s.t<e[2]:
-					actions[e[0]]=true
-			# A press on an omitted tick must survive, even after release.
-			var before = host.s.t
-			host.process_keys({} if repeated else actions.duplicate())
-			repeated = host.s.t==before
-			if not repeated:
-				reference.tick(actions)
-				if reference.s!=host.s:
-					push_error("Replay diverged at tick "+str(before))
-					quit(1)
-					return
+		for demo in runs:
+			if host.s.phase=="won":
+				host.process_keys({"use":true})
+				host.process_keys({"use":true})
+			if host.s.phase!="duel" or host.s.boss!=int(demo.get("boss",0)):
+				push_error("Unexpected encounter")
+				quit(1)
+				return
+			var reference = preload("res://rules/game.gd").new()
+			reference.s=host.s.duplicate(true)
 			await physics_frame
-		var frames = Engine.get_process_frames()-start
-		var calls = Engine.get_physics_frames()-tick
-		var expected = calls*rate/60.0
-		if absf(expected-frames)>1.01 or host.s.phase!="won" or host.s.t!=1528:
-			push_error("Scheduler mismatch or failed finish")
-			quit(1)
-			return
-		print("PASS • %d fps at %d%%, %d frames, %d physics callbacks, identical state at every tick" % [rate,75 if slow else 100,frames,calls])
+			var start = Engine.get_process_frames()
+			var tick = Engine.get_physics_frames()
+			var repeated = false
+			while host.s.phase=="duel" and host.s.t<int(demo.result.ticks):
+				var actions={}
+				for e in demo.inputs:
+					if e[1]<=host.s.t and host.s.t<e[2]:
+						actions[e[0]]=true
+				# A press on an omitted tick must survive, even after release.
+				var before = host.s.t
+				host.process_keys({} if repeated else actions.duplicate())
+				repeated = host.s.t==before
+				if not repeated:
+					reference.tick(actions)
+					if reference.s!=host.s:
+						push_error("Replay diverged at tick "+str(before))
+						quit(1)
+						return
+				await physics_frame
+			var frames = Engine.get_process_frames()-start
+			var calls = Engine.get_physics_frames()-tick
+			var expected = calls*rate/60.0
+			if absf(expected-frames)>1.01 or host.s.phase!="won" or host.s.t!=int(demo.result.ticks) or host.s.hearts!=4:
+				push_error("Scheduler mismatch or failed finish")
+				quit(1)
+				return
+			print("PASS • %s, %d fps at %d%%, %d frames, %d physics callbacks, identical state at every tick" % ["Vesper" if host.s.boss else "Orra",rate,75 if slow else 100,frames,calls])
 	for file in ["journey","journey.bak"]:
 		DirAccess.remove_absolute(host.archive.base+file)
 	quit()
