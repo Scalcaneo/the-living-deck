@@ -36,7 +36,7 @@ func valid(name:String, value:Dictionary) -> bool:
 		var lesson = value.lesson
 		if not lesson is Dictionary or not lesson.has_all(template.keys()) or not lesson.has_all(["lesson","since","misses"]):
 			return false
-		if lesson.phase!="lesson" or lesson.lesson not in [0,1,2,3,4,5]:
+		if lesson.phase!="lesson" or lesson.lesson not in [0,1,2,3,4,5,6]:
 			return false
 	if state.ids!=GAME.IDS or state.selected not in [0,1,2] or state.pinned not in [-1,0,1,2]:
 		return false

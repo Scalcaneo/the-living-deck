@@ -79,9 +79,17 @@ func run(folder):
 		var pins = host.exercise.s.shots
 		var jump = not pins.is_empty() and pins[0].x-host.exercise.s.x<52
 		host.process_keys({"jump":jump})
+	host.process_keys({"next":true})
+	for tick in 70: host.process_keys({})
+	await photograph("shield","intro")
+	host.process_keys({"use":true})
+	if host.exercise.s.seals!=1:
+		push_error("Knell did not break the lesson seal")
+		quit(1)
+		return
 	host.process_keys({"use":true})
 	if host.book!="game":
-		push_error("Failed to learn the four journal actions")
+		push_error("Failed to learn the journal actions")
 		quit(1)
 		return
 	for t in 27: host.process_keys({})
