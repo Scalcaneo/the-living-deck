@@ -50,6 +50,14 @@ func run():
 		for i in 87: await physics_frame
 		await tap("jump")
 		for i in 51: await physics_frame
+		assert(host.exercise.s.lesson==host.exercise.SHIELD)
+		await tap("next")
+		await tap("use")
+		assert(host.exercise.s.ink==1 and not host.exercise.on_gold())
+		for i in 63: await physics_frame
+		assert(host.exercise.on_gold())
+		await tap("use")
+		assert(host.exercise.s.lesson==host.exercise.READY and host.exercise.s.seals==1)
 		await tap("use")
 		assert(host.book=="game" and host.s.phase=="plan")
 		await tap("right")
