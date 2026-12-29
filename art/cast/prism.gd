@@ -56,7 +56,7 @@ func _wing(base:Vector2,i:int) -> void:
 	var origin := base+Vector2(10*side,-4 if upper else 2)
 	var sway := sin(seconds*11.3+i*.71)
 	var angle := 37.0 if upper else 5.0
-	angle += (7.5 if upper else 5.2)*sway+(4 if upper else 12)*draw_back-19*strike-36*fall
+	angle += (7.5 if upper else 5.2)*sway+(4 if upper else 12)*draw_back-16*strike-36*fall
 	var span := .975 if near else .674
 	if not upper: span *= .85
 	at(origin,-side*angle,side*span,1.05 if upper else .86)

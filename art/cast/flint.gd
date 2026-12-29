@@ -11,12 +11,12 @@ const LAVA := Color("ffcc69")
 
 func paint() -> void:
 	var hips := Vector2(37,-53+breath+5*strike+9*fall)
-	var withers := Vector2(-9+6*draw_back-8*strike+4*flinch,
-		-66+2*breath-10*draw_back+18*strike+15*fall)
-	var neck := withers+Vector2(-8-7*strike,-29-3*breath+7*fall)
-	var head := neck+Vector2(-26+8*draw_back-9*strike+2*flinch,
-		-1+2*breath-3*draw_back+7*strike+10*fall)
-	var angle := -6+2*breath+12*draw_back+13*flinch-21*strike-17*fall
+	var withers := Vector2(-9+6*draw_back-6*strike+4*flinch,
+		-66+2*breath-10*draw_back+15*strike+15*fall)
+	var neck := withers+Vector2(-8-5*strike,-29-3*breath+7*fall)
+	var head := neck+Vector2(-26+8*draw_back-7*strike+2*flinch,
+		-1+2*breath-3*draw_back+5*strike+10*fall)
+	var angle := -6+2*breath+12*draw_back+13*flinch-18*strike-17*fall
 	_leg(hips+Vector2(-8,2),Vector2(29,-7),false,false)
 	var step := draw_back*(1-strike)
 	_leg(withers+Vector2(17,4),Vector2(5,-7)+Vector2(-12,-21)*step,true,false)

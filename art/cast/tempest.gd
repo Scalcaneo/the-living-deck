@@ -19,11 +19,11 @@ func paint() -> void:
 	var low := Vector2(-19,-22+2*roll)
 	var waist := Vector2(33,-63+curl)
 	var tail := Vector2(-74+4*roll,-36-6*breath-22*draw_back+11*fall)
-	var upper := crown+Vector2(43+11*strike,-22+18*fall)
+	var upper := crown+Vector2(35+9*strike,-22+18*fall)
 	var chain := [tail]
 	_curve(chain,tail,tail+Vector2(19,13),Vector2(-45,-15),low,6)
 	_curve(chain,low,Vector2(24,-33),Vector2(67,-17+roll*3),waist,8)
-	_curve(chain,waist,Vector2(69,-101+curl),upper+Vector2(18,-13),upper,8)
+	_curve(chain,waist,Vector2(62,-101+curl),upper+Vector2(15,-13),upper,8)
 	_curve(chain,upper,upper+Vector2(-29,5),crown+Vector2(17,-14),crown,4)
 	_claw(Vector2(38,-51),1,roll)
 	at(tail,5*roll+12*draw_back-25*strike+7*fall)

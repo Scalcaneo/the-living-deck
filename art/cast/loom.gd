@@ -72,7 +72,7 @@ func _leg(body:Vector2,i:int) -> void:
 	var lift := 0.0
 	if raised:
 		lift = 48+phase*6+40*draw_back-24*strike-17*fall
-		toe.y -= lift
+		toe.y = minf(toe.y-lift,-26)
 		toe.x += side*(5*phase-8*draw_back+(23 if left else 7)*strike)
 	var knee := Vector2(side*(span-10+2*phase),-75+i*4+2*phase-7*draw_back+8*fall)
 	if raised:

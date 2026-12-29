@@ -4,7 +4,6 @@ extends "res://art/cast/ink.gd"
 const MINT := Color("97ffce")
 const SEA := Color("197571")
 const FOAM := Color("efffbd")
-const FOG := Color("90aab9")
 const LACQUER := Color("cf7941")
 const SOCKET := Vector2(0,-55)
 
@@ -24,11 +23,14 @@ func render(c:CanvasItem, foot:Vector2, size:float, time:float, pose:String, pro
 	var t := clampf(progress,0,1)
 	breath = sin(time*2.45)
 	draw_back = smoothstep(0,.94,t) if pose=="charge" else 0.0
-	if pose=="strike": draw_back = 1-smoothstep(0,.4,t)
-	strike = smoothstep(0,.23,t)*(1-smoothstep(.23,.95,t)) if pose=="strike" else 0.0
+	if pose=="strike": draw_back = 1-smoothstep(0,.58,t)
+	strike = smoothstep(0,.41,t)*(1-smoothstep(.41,.99,t)) if pose=="strike" else 0.0
 	flinch = smoothstep(0,.33,t)*(1-smoothstep(.33,1,t)) if pose=="hurt" else 0.0
 	expose = float(pose in ["open","hurt"])
 	fall = smoothstep(.15,.87,t) if pose=="defeat" else 0.0
+	# The center lights on the opening tick. The outer plates finish swinging
+	# after that and begin to lower while the last marks are still accepted.
+	if pose=="open": expose = .73+.27*smoothstep(0,.07,minf(t,1-t))
 	if pose=="defeat": expose = 1-smoothstep(0,.34,t)
 	eye_shut = maxf(fall,.8*flinch)
 	eye_shut = maxf(eye_shut,1-smoothstep(.008,.095,absf(fposmod(time+1.2,4.4)-.2)))
