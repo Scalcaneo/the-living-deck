@@ -111,7 +111,8 @@ func run() -> void:
 	host.prefs.quiet=true
 	host.ui.refresh()
 	verify(cards[a].position.y==92 and cards[b].position.y==77, "quiet mode seats cards immediately")
-	for slot in ["journey", "options", "practice"]:
+	await replay_lesson()
+	for slot in ["journey", "options", "practice", "exercise"]:
 		for suffix in ["", ".bak", ".tmp", ".bak.tmp"]:
 			var path: String = prefix + slot + suffix
 			if FileAccess.file_exists(path):
@@ -249,3 +250,30 @@ func practice() -> void:
 	select("Restart practice")
 	verify(host.s.practice == 2 and host.s.t == 0 and host.s.shots.is_empty(), "restart current phase")
 	save_and_return()
+
+func replay_lesson() -> void:
+	restart()
+	var journal = host.saved.duplicate(true)
+	var duel = host.drill.duplicate(true)
+	select("Practice")
+	select("Field lesson")
+	host.prefs.slow=false
+	for i in 75: tap("right")
+	tap("use")
+	var snapshot = host.exercise.s.duplicate(true)
+	verify(snapshot.launch>0, "practice free leap")
+	await save_and_return()
+	restart()
+	select("Practice")
+	select("Field lesson")
+	verify(host.exercise.s==snapshot and host.lesson_only, "restore a practice leap")
+	tap("dash")
+	verify(host.menu=="practice", "exit the rehearsal")
+	verify(host.saved==journal and host.drill==duel, "preserve both other slots")
+	select("Vesper  ·  Storm")
+	verify(host.s.boss==1 and host.s.practice==4 and host.s.hp==9, "storm drill")
+	await save_and_return()
+	restart()
+	select("Practice")
+	select("Resume practice")
+	verify(host.s.boss==1 and host.s.delayed and host.saved==journal, "restore a separate storm drill")

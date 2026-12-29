@@ -155,7 +155,7 @@ func prologue():
 		Page.READY:
 			beasts.draw(self,"knell",Vector2(928,544),142,clock,"idle",-1)
 			beasts.draw(self,"purl",Vector2(1055,386),128,clock,"idle",-1)
-			instruction = "Open the marsh map"
+			instruction = "Back to practice" if h.lesson_only else "Open the marsh map"
 	var pose = "idle"
 	var progress = -1.0
 	if not state.grounded:

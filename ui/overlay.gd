@@ -40,7 +40,7 @@ func menu_page():
 		"practice":"Practice","confirm":"Replace this journey?","guide":"Field guide"}
 	var extra = {
 		"new":"A fresh journal starts with empty memories.",
-		"practice":"All companions  ·  Five ink  ·  No changes to your journey",
+		"practice":"Practice safely. Your journal stays unchanged.",
 		"confirm":"This clears the current route and every learned response.",
 		"controls":"Choose an action, then press a key or a controller button.",
 		"settings":"Use left and right to adjust. Back saves your settings.",
@@ -94,7 +94,8 @@ func menu_page():
 				center(685,y+7,h.keys.label(row,false),21,fg,BOLD,162)
 				center(850,y+7,h.keys.label(row,true),21,fg,BOLD,126)
 		else:
-			center(640,y+7,row,22,fg,BOLD)
+			var title = "Orra  ·  "+row if row in ["First volley","Delayed pin"] else row
+			center(640,y+7,title,22,fg,BOLD)
 	if h.menu!="guide":
 		center(640,top+height-31,"%s   Select       ·       %s   Back" % [key("use"),key("pause")],18,PALE,BOLD,567)
 

@@ -26,6 +26,8 @@ var ask = ""
 var message = ""
 var saved = {}
 var drill = {}
+var lesson_only = false
+var mouse_held = ""
 var slow_clock = 0
 var waiting = {}
 var autofire = false
@@ -67,6 +69,8 @@ func _ready():
 	add_child(ui)
 
 func cover():
+	lesson_only = false
+	mouse_held = ""
 	book = "cover"
 	menu = "cover"
 	cursor = 0
@@ -94,18 +98,23 @@ func persist() -> bool:
 		"auto":autofire,"slow":slow_clock,"fold":fold,"waiting":waiting.duplicate()}
 	if book=="intro":
 		slot.lesson = exercise.s.duplicate(true)
-	if not archive.write_slot("practice" if s.practice else "journey",slot):
+	var slot_name = "practice" if s.practice else "journey"
+	if lesson_only:
+		slot_name = "exercise"
+		slot.lesson_only = true
+	if not archive.write_slot(slot_name,slot):
 		message = "Save failed. Check available space."
 		return false
 	if s.practice:
 		drill = slot
-	else:
+	elif not lesson_only:
 		saved = slot
 	message = ""
 	return true
 
 func resume(slot):
 	game.s = slot.state.duplicate(true)
+	lesson_only = slot.get("lesson_only",false)
 	book = slot.book
 	if book=="intro":
 		exercise.begin()
@@ -141,7 +150,7 @@ func rows() -> Array:
 		"new": return ["Fresh journal","No memory challenge","Back"]
 		"confirm": return ["Keep my journey","Replace journal"]
 		"practice":
-			var choices = ["First volley","Delayed pin","Vesper  ·  Quills","Vesper  ·  Storm","Back"]
+			var choices = ["Field lesson","First volley","Delayed pin","Vesper  ·  Quills","Vesper  ·  Storm","Back"]
 			if drill and drill.state.phase=="duel":
 				choices.push_front("Resume practice")
 			return choices
@@ -149,7 +158,7 @@ func rows() -> Array:
 			var tasks = ["Resume","Field guide","Settings"]
 			if s.phase=="duel":
 				tasks.append("Restart practice" if s.practice else "Retry at camp")
-			if not s.practice:
+			if not s.practice and not lesson_only:
 				if s.phase in ["route","camp","duel","lost","won","torn"]:
 					tasks.append("Replan route")
 				tasks.append("New journey")
@@ -161,6 +170,7 @@ func rows() -> Array:
 	return []
 
 func open_menu(name):
+	mouse_held = ""
 	backstack.append([menu,cursor])
 	menu = name
 	cursor = 0
@@ -187,7 +197,8 @@ func adjust(name, direction):
 		autofire = false
 	apply_options()
 
-func start_journey(challenge):
+func start_journey(challenge,rehearsal=false):
+	lesson_only = rehearsal
 	game.reset(challenge)
 	book = "intro"
 	exercise.begin()
@@ -225,6 +236,12 @@ func choose_menu(task):
 		"Replace journal": start_journey(ask=="No memory challenge")
 		"Keep my journey","Back","Resume": close_menu()
 		"Practice": open_menu("practice")
+		"Field lesson":
+			var page = archive.read_slot("exercise")
+			if page.get("lesson_only",false):
+				resume(page)
+			else:
+				start_journey(false,true)
 		"Resume practice": resume(drill)
 		"First volley","Delayed pin","Vesper  ·  Quills","Vesper  ·  Storm","Restart practice":
 			var phase = {"First volley":1,"Delayed pin":2,"Vesper  ·  Quills":3,
@@ -275,6 +292,8 @@ func _input(event):
 			return
 	if event is InputEventJoypadMotion and abs(event.axis_value)>.5:
 		keys.pad = true
+	if event is InputEventMouseButton and not event.pressed and event.button_index==MOUSE_BUTTON_LEFT:
+		mouse_held = ""
 	if event is InputEventMouseMotion or event is InputEventMouseButton:
 		var hit = ""
 		for item in clicks:
@@ -284,6 +303,8 @@ func _input(event):
 			cursor = hit
 		if event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_LEFT:
 			mouse_action = "use" if hit is int else hit
+			if book=="intro" and menu=="" and (mouse_action in ["left","right"] or (mouse_action=="act" and not prefs.toggle)):
+				mouse_held = mouse_action
 			keys.pad = false
 
 func _physics_process(_delta):
@@ -291,6 +312,8 @@ func _physics_process(_delta):
 	for action in ACTIONS:
 		if Input.is_action_just_pressed(action):
 			edge[action] = true
+	if mouse_held!="" and menu=="" and book=="intro":
+		edge[mouse_held] = true
 	if mouse_action!="":
 		if mouse_action.begins_with("pick") and book=="intro":
 			exercise.s.selected = int(mouse_action.right(1))
@@ -331,7 +354,7 @@ func _process(_delta):
 	ui.refresh()
 
 func control_actor(edge:Dictionary):
-	if prefs.toggle and edge.has("act"):
+	if prefs.toggle and edge.has("act") and (book!="intro" or exercise.s.lesson==exercise.THROW):
 		autofire = not autofire
 	for action in ["left","right","act"]:
 		edge[action] = Input.is_action_pressed(action) or edge.get(action,false)
@@ -381,6 +404,13 @@ func process_keys(edge:Dictionary):
 		var old_serial = exercise.s.serial
 		control_actor(edge)
 		if exercise.play(edge):
+			mouse_held = ""
+			if lesson_only:
+				# Reset only the rehearsal. Keep both the journal and combat drill.
+				start_journey(false,true)
+				cover()
+				open_menu("practice")
+				return
 			book = "game"
 			fold = 23
 			reset_input()
