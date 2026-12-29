@@ -2,6 +2,7 @@ extends "res://ui/journal.gd"
 
 const CUE = Color("fd765c")
 const SPARK = Color("fff7bb")
+const BOLT = preload("res://assets/marsh/bolt.svg")
 const HAZARDS = ["Pins","Quills","Bouncing pearls","Magma jets","Silk curtains","Splitting glass","Reversing bolts"]
 const GLASS = Color("ff92da")
 var keepers = preload("res://art/cast/bestiary.gd").new()
@@ -40,6 +41,16 @@ func guardian():
 func danger_bead(point,dir,shot):
 	# The ivory center is the contact. Colored tails indicate travel direction.
 	var kind = shot.kind
+	if kind in ["bolt","thunder"]:
+		# The traveling spark rotates around its collision center. Batch the
+		# six ink layers of each spark into a single supersampled drawing.
+		draw_set_transform(point,dir.angle())
+		draw_texture_rect(BOLT,Rect2(-48,-18,72,36),false)
+		if kind=="bolt" and shot.age>=22 and shot.age<33:
+			ring(0,0,16,GOLD,2)
+			path([Vector2(20,-6),Vector2(14,0),Vector2(20,6)],IVORY,3)
+		draw_set_transform_matrix(Transform2D.IDENTITY)
+		return
 	var col = GLASS if kind in ["silk","spindle","glass","facet"] else CUE
 	var tip = point-dir*28
 	draw_line(tip,point,Color(col,.63),4,true)
@@ -54,14 +65,6 @@ func danger_bead(point,dir,shot):
 		lozenge(point.x,point.y,length,11,col)
 		lozenge(point.x,point.y,length*.49,7,SPARK)
 		return
-	elif kind in ["bolt","thunder"]:
-		var d = dir.orthogonal()
-		var tail = [tip-dir*5,tip+d*6,tip+dir*12-d*5,point]
-		path(tail,NIGHT,8)
-		path(tail,SPARK,3)
-		if kind=="bolt" and shot.age in range(22,33):
-			ring(point.x,point.y,16,GOLD,2)
-			path([point+dir*20-d*6,point+dir*14,point+dir*20+d*6],IVORY,3)
 	elif kind in ["magma","cinder","coal"]:
 		leaf(point-dir*42,point,8,RED)
 		draw_line(point-dir*24,point,GOLD,5,true)
