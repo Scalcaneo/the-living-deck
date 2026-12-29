@@ -29,6 +29,11 @@ CUES = [
     ("delayed", "One Finger Apart", "journey", 104.0, 128.10, 0.15, -24),
     ("vesper", "The Bell Keeper", "vesper", 0.0, 31.39, 0.32, -23),
     ("tempest", "Feathers in Freefall", "vesper", 31.39, 64.0, 0.50, -23),
+    ("brine", "Spiral Reef", "havens", 0.010, 35.040, 0.121, -23),
+    ("flint", "Horn and Hammer", "havens", 35.012, 69.883, 0.088, -23),
+    ("loom", "A Knot of Eight", "havens", 70.020, 104.620, 0.760, -22),
+    ("prism", "Cut Glass", "havens", 105.012, 138.973, 0.115, -24),
+    ("typhoon", "Throne of Thunder", "havens", 140.0, 175.0, 0.080, -22.5),
     ("lost", "A Frayed Thread", "journey", 129.67, 141.74, 0.29, -25),
     ("won", "Unfasten", "journey", 141.76, 159.00, 0.58, -23),
 ]
@@ -59,10 +64,24 @@ def encode(v):
     return np.rint(v * 32767).astype("<i2").tobytes()
 
 
+def storm_turn(clip, overlap):
+    # The last violin run cuts off two sixteenths before the brass returns.
+    # Reprise its pickup from the preceding eight bars at 164 BPM, keeping
+    # the downbeats of all three statements exactly 32 beats apart.
+    phrase = 32 * 60 / 164
+    cut = round(34.40 * RATE)
+    blend = round(.082 * RATE)
+    start = cut - round(phrase * RATE)
+    turn = clip[start:round((2 * phrase + overlap) * RATE)].copy()
+    q = np.linspace(0, np.pi / 2, blend, dtype="f")[:, None]
+    turn[:blend] = clip[cut:cut+blend] * np.cos(q) + turn[:blend] * np.sin(q)
+    return np.concatenate([clip[:cut], turn])
+
+
 def render():
     GAME.mkdir(parents=True, exist_ok=True)
     ALBUM.mkdir(parents=True, exist_ok=True)
-    scores = {stem: master(stem) for stem in ["journal", "journey", "vesper"]}
+    scores = {stem: master(stem) for stem in dict.fromkeys(cue[2] for cue in CUES)}
     edition = ALBUM / "The Living Deck.wav"
     cues = ['TITLE "The Living Deck"', 'FILE "The Living Deck.wav" WAVE']
     with wave.open(str(edition), "wb") as album:
@@ -70,6 +89,8 @@ def render():
         offset = 0
         for idx, (name, title, stem, start, end, overlap, level) in enumerate(CUES, 1):
             clip = scores[stem][round(start*RATE):round(end*RATE)].copy()
+            if name == "typhoon":
+                clip = storm_turn(clip, overlap)
             if name == "torn":
                 # Answer the opening pizzicato with a stretched fragment of the
                 # end-of-duel reed lament. The writing frays under the cello.
@@ -80,7 +101,8 @@ def render():
                 reed *= np.hanning(len(slow))[:, None]
                 clip[:len(reed)] += reed * 0.18
             clip[:288] *= np.linspace(0, 1, 288)[:, None]
-            release = round(RATE * (0.024 if name=="route" else 0.115))
+            # The faster battles cross the loop point on a strong beat.
+            release = round(RATE * (0.012 if stem == "havens" else 0.024 if name=="route" else 0.115))
             clip[-release:] *= np.linspace(1, 0, release)[:, None]
             loop = seam(gain(clip, level, -6), overlap)
             path = GAME / (name + ".ogg")
