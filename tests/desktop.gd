@@ -66,7 +66,7 @@ func run(folder):
 	host.process_keys({"use":true})
 	for t in 170: host.process_keys({})
 	await photograph("intro","intro")
-	host.process_keys({"use":true})
+	host.process_keys({"dash":true})
 	for t in 27: host.process_keys({})
 	host.process_keys({"next":true})
 	await photograph("plan","plan")
@@ -116,7 +116,7 @@ func run(folder):
 		if host.s.phase=="lost": break
 	await photograph("defeat","lost")
 	host.start_journey(false)
-	for action in ["use","right","next","right","act"]:
+	for action in ["dash","right","next","right","act"]:
 		host.process_keys({action:true})
 	await photograph("torn","torn")
 	if "--record" in OS.get_cmdline_user_args():

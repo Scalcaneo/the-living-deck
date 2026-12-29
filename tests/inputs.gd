@@ -31,7 +31,7 @@ func run():
 		host.cover()
 		await tap("use")
 		assert(host.book=="intro")
-		await tap("use")
+		await tap("dash")
 		await tap("right")
 		await tap("next")
 		assert(host.s.selected==1 and host.s.stops[0]==2)

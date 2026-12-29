@@ -7,7 +7,7 @@ var time_back := 0.0
 var sampled := false
 
 func record(was_duel:bool,tick:int,feet:Vector2,state:Dictionary):
-	if not was_duel or state.phase!="duel" or state.t<tick or state.t>tick+1:
+	if not was_duel or state.phase not in ["duel","lesson"] or state.t<tick or state.t>tick+1:
 		sampled = false
 		return
 	if state.t==tick:

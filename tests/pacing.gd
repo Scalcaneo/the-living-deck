@@ -59,7 +59,7 @@ func measure(scene: String):
 	var duel = scene == "duel"
 	if duel:
 		# Begin the journey, turn the page, choose Purl and enter the duel.
-		for action in ["use", "use", "next", "act", "use"]:
+		for action in ["use", "dash", "next", "act", "use"]:
 			host.process_keys({action: true})
 		driving = true
 	var start_tick = Engine.get_physics_frames()

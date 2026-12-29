@@ -1,4 +1,4 @@
-extends "res://ui/pen.gd"
+extends "res://ui/field_page.gd"
 
 const BASE = ["Leap high, even in the air.","Catch nearby pins for one second.","Block one hit for 1.2 seconds."]
 const TEACH = [
@@ -17,74 +17,6 @@ func controls():
 	draw_rect(Rect2(0,642,1280,78),Color("061725f9"))
 	line(0,642,1280,642,Color("ac8b55"))
 	command(1103,681,"pause","Pause",160)
-
-func bookplate():
-	# Saddle stitching and the dry, offset impression of a heron stamp.
-	var sepia = Color("92553d")
-	for side in [0,1]:
-		line(161+side*4,89,161+side*4,627,Color(sepia,.24))
-	for i in 7:
-		var y = 126+i*76
-		draw_circle(Vector2(160,y),5,sepia,true,-1,true)
-		line(123,y-5,160,y+1,Color("735239"),7)
-		line(123,y-7,160,y-1,Color("d39b5a"),4)
-		line(124,y-8,157,y-3,IVORY,1)
-	var p = Vector2(1028,188)
-	draw_set_transform(p,-.19)
-	ring(0,0,70,Color(sepia,.67),2)
-	ring(0,0,65,Color(sepia,.48),1)
-	for i in 32:
-		var d = Vector2.from_angle(TAU*i/32.0)
-		draw_line(d*58,d*(54 if i%4==0 else 56),Color(sepia,.52),1.5,true)
-	var rust = Color("a05238")
-	path([Vector2(-40,-9),Vector2(-3,-21),Vector2(9,-16),Vector2(-3,3),
-		Vector2(1,15),Vector2(24,25)],rust,3)
-	cut([Vector2(-39,-9),Vector2(-5,-22),Vector2(8,-16),Vector2(-11,-14)],rust)
-	draw_circle(Vector2(-5,-18),2,IVORY,true,-1,true)
-	for j in 3:
-		var toe = Vector2(6+j*5,20+j*2)
-		leaf(toe,Vector2(29+j*6,-36+j*16),4,Color(rust,.86-j*.15))
-	for i in 3: line(-30+i*8,30+i*4,25-i*4,30+i*4,sepia,1.4)
-	glint(-22,5,5,sepia)
-	draw_set_transform_matrix(Transform2D.IDENTITY)
-
-func prologue():
-	var time = page_time/60.0
-	var t = 1.0 if opts.quiet else smoothstep(.4,2.3,time)
-	draw_rect(SCREEN,Color("0519278b"))
-	var rect = Rect2(123,84,1034,548)
-	slab(rect.grow(8),INK,GOLD)
-	slab(rect,Color("f2e4be"),IVORY)
-	for i in 29:
-		line(142,111+i*17,1138,111+i*17,Color("92653815"))
-	bookplate()
-	# The turned edge exposes a second illustrated leaf.
-	var corner = 104+107*t
-	var lip = 5+9*sin(PI*t)
-	cut([Vector2(1157-corner,632),Vector2(1157,632-corner),Vector2(1157,632)],INK)
-	beasts.draw(self,"purl",Vector2(1091,608),95,clock,"act")
-	var flap = [Vector2(1157-corner,632),Vector2(1157,632-corner),Vector2(1157-corner+14,632-corner+12)]
-	cut(flap,Color("c5aa77"))
-	line(1157-corner,632,1157,632-corner,Color("60472e"),lip)
-	cut([flap[0]-Vector2(lip,0),flap[1]-Vector2(0,lip),flap[2]],Color("edd092"))
-	for i in 9:
-		var p = Vector2(187+i*82,470-sin(i*.74)*42+(1 if i%2 else -1)*10)
-		var alpha = clampf(time*7-i,0,1) if not opts.quiet else 1
-		print_track("sedge",p,39,Color(INK,alpha*.66),1.23+i*.13)
-		if i==5:
-			ring(p.x,p.y,37+sin(clock*4)*3,Color("b46c39"),2)
-			ring(p.x,p.y,42,Color("b46c39"),1)
-			actors.lio(self,p+Vector2(0,15),129,clock)
-	beasts.draw(self,"sedge",Vector2(979-corner*.38,565-corner*.22),187,clock,"act")
-	txt(200,165,"L I O ’ S    F I E L D    J O U R N A L",18,Color("963f37"),BOLD)
-	txt(196,248,"The first wet print",74,INK,serif)
-	txt(200,302,"Three summers without rain. Tonight, a damp track crossed my page.",28,INK,ITALIC,879)
-	txt(200,344,"Sedge lifted the corner. Something fluttered underneath.",28,INK,ITALIC,820)
-	txt(200,567,"When a card is pinned, stand on its print to borrow its gift.",22,INK,BOLD,617)
-	command(382,630,"use","Borrow Sedge’s leap",292,true)
-	badge(1150,44,key("pause"))
-	txt(1234,51,"Pause",19,IVORY,BOLD,70,1)
-	hit(Rect2(1150,19,123,55),"pause")
 
 func nest(p):
 	var x=p.x

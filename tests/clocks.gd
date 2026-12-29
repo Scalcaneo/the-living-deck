@@ -21,7 +21,7 @@ func run():
 	for slow in [false,true]:
 		host.prefs.slow=slow
 		host.start_journey(false)
-		for key in ["use","next","act","use"]:
+		for key in ["dash","next","act","dash"]:
 			host.process_keys({key:true})
 		var reference = preload("res://rules/game.gd").new()
 		reference.s=host.s.duplicate(true)

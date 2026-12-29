@@ -41,7 +41,7 @@ func play(input:Dictionary) -> bool:
 		NET:
 			buttons.next = input.get("next",false)
 			buttons.prev = input.get("prev",false)
-			buttons.use = input.get("use",false) and s.selected==1
+			buttons.use = input.get("use",false) and s.selected==1 and not (buttons.next or buttons.prev)
 		JUMP:
 			buttons.jump = input.get("jump",false)
 	_controls(buttons)

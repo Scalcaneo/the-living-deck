@@ -13,6 +13,7 @@ var prefs = {"slow":false,"tells":false,"toggle":false,"contrast":false,"large":
 var archive = preload("res://archive.gd").new()
 var keys = preload("res://bindings.gd").new()
 var game = Game.new()
+var exercise = preload("res://rules/lesson.gd").new()
 var motion = preload("res://ui/motion.gd").new()
 var s:Dictionary:
 	get: return game.s
@@ -91,6 +92,8 @@ func persist() -> bool:
 		return true
 	var slot = {"state":s.duplicate(true),"book":book,"advance":stepping,"leaf":leaf_tick,
 		"auto":autofire,"slow":slow_clock,"fold":fold,"waiting":waiting.duplicate()}
+	if book=="intro":
+		slot.lesson = exercise.s.duplicate(true)
 	if not archive.write_slot("practice" if s.practice else "journey",slot):
 		message = "Save failed. Check available space."
 		return false
@@ -104,6 +107,10 @@ func persist() -> bool:
 func resume(slot):
 	game.s = slot.state.duplicate(true)
 	book = slot.book
+	if book=="intro":
+		exercise.begin()
+		if slot.has("lesson"):
+			exercise.s = slot.lesson.duplicate(true)
 	stepping = slot.advance
 	leaf_tick = slot.leaf
 	autofire = slot.auto
@@ -183,6 +190,7 @@ func adjust(name, direction):
 func start_journey(challenge):
 	game.reset(challenge)
 	book = "intro"
+	exercise.begin()
 	menu = ""
 	backstack.clear()
 	leaf_tick = 0
@@ -283,7 +291,10 @@ func _physics_process(_delta):
 		if Input.is_action_just_pressed(action):
 			edge[action] = true
 	if mouse_action!="":
-		if mouse_action.begins_with("learn"):
+		if mouse_action.begins_with("pick") and book=="intro":
+			exercise.s.selected = int(mouse_action.right(1))
+			cue("turn")
+		elif mouse_action.begins_with("learn"):
 			preview = int(mouse_action.right(1))
 			game.choose(s.selected,["base","guard","explore"][preview])
 			cue("turn")
@@ -298,14 +309,15 @@ func _physics_process(_delta):
 		else:
 			edge[mouse_action] = true
 		mouse_action = ""
-	var was_duel = s.phase=="duel"
-	var feet = Vector2(s.x,s.y)
-	var tick = s.t
+	var cast = exercise.s if book=="intro" else s
+	var was_duel = cast.phase in ["duel","lesson"]
+	var feet = Vector2(cast.x,cast.y)
+	var tick = cast.t
 	if ignore_input>0:
 		ignore_input -= 1
 	elif not mark:
 		process_keys(edge)
-	motion.record(was_duel,tick,feet,s)
+	motion.record(was_duel,tick,feet,exercise.s if book=="intro" else s)
 
 func _process(_delta):
 	if not is_physics_processing() or not ui:
@@ -314,8 +326,16 @@ func _process(_delta):
 		motion.time_back = 0
 	else:
 		motion.phase(Engine.get_physics_interpolation_fraction(),
-			prefs.slow and s.phase in ["route","duel"],slow_clock)
+			prefs.slow and (book=="intro" or s.phase in ["route","duel"]),slow_clock)
 	ui.refresh()
+
+func control_actor(edge:Dictionary):
+	if prefs.toggle and edge.has("act"):
+		autofire = not autofire
+	for action in ["left","right","act"]:
+		edge[action] = Input.is_action_pressed(action) or edge.get(action,false)
+	if prefs.toggle:
+		edge.act = autofire
 
 func process_keys(edge:Dictionary):
 	if edge.has("debug_view"):
@@ -344,7 +364,7 @@ func process_keys(edge:Dictionary):
 		elif edge.has("dash") and menu!="cover":
 			close_menu()
 		return
-	if prefs.slow and s.phase in ["route","duel"]:
+	if prefs.slow and (book=="intro" or s.phase in ["route","duel"]):
 		slow_clock = (slow_clock+1)%4
 		if slow_clock==0:
 			waiting.merge(edge,true)
@@ -357,12 +377,19 @@ func process_keys(edge:Dictionary):
 	if fold>0:
 		fold -= 1
 	if book=="intro":
-		if edge.has("use"):
+		var old_serial = exercise.s.serial
+		control_actor(edge)
+		if exercise.play(edge):
 			book = "game"
 			fold = 23
-			leaf_tick = 0
-			cue("borrow","sedge")
+			reset_input()
+			slow_clock = 0
+			cue("page")
 			persist()
+		elif audio:
+			for event in exercise.s.events.slice(-8):
+				if event.serial>old_serial:
+					cue(event.kind,event.id)
 		return
 	var was = s.phase
 	if s.phase in ["camp","plan"] and (cycle or dy):
@@ -407,12 +434,7 @@ func process_keys(edge:Dictionary):
 				s.longer = prefs.tells
 				game.start_duel()
 		"duel":
-			if prefs.toggle and edge.has("act"):
-				autofire = not autofire
-			for action in ["left","right","act"]:
-				edge[action] = Input.is_action_pressed(action) or edge.get(action,false)
-			if prefs.toggle:
-				edge.act = autofire
+			control_actor(edge)
 			game.tick(edge)
 			var timing = game.score()
 			if timing.beat==timing.start:

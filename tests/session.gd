@@ -91,7 +91,7 @@ func run() -> void:
 	host.prefs.quiet=false
 	host.prefs.slow=false
 	host.start_journey(false)
-	tap("use")
+	tap("dash")
 	tap("act")
 	tap("use")
 	host.ui.refresh()
@@ -124,7 +124,7 @@ func run() -> void:
 func migration() -> void:
 	select("Begin journey")
 	verify(host.book == "intro", "first wet print")
-	tap("use")
+	tap("dash")
 	tap("right")
 	tap("next")
 	tap("right")
@@ -200,7 +200,7 @@ func challenge() -> void:
 	select("New journey")
 	select("No memory challenge")
 	select("Replace journal")
-	tap("use")
+	tap("dash")
 	tap("next")
 	tap("act")
 	tap("right")

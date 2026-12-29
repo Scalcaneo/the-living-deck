@@ -1,7 +1,7 @@
 extends SceneTree
 ## Inputs only. Record this from the command line with Godot Movie Maker.
 const MOVES = {
-	120:"use", 380:"use", 478:"next", 518:"left", 610:"right", 677:"jump",
+	120:"use", 380:"dash", 478:"next", 518:"left", 610:"right", 677:"jump",
 	725:"jump", 765:"jump", 805:"jump", 850:"jump", 896:"jump", 940:"act",
 	1065:"next", 1168:"right", 1245:"prev", 1345:"right", 1440:"use"
 }
