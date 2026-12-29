@@ -340,7 +340,149 @@ def flint():
     dust(140,188,882,232,385,"ffbb54")
 
 
-PLATES = [brine, flint]
+def silk(x, y, w, h, color, rays=16):
+    """A radial warp with a single spiral of sagging silk."""
+    phase = U(.1, .49)
+    def p(i,r):
+        a = i/rays*TAU+phase
+        return x+w*r*cos(a), y+h*r*sin(a)
+    for i in range(rays):
+        line([(x,y),p(i,U(1.1,1.8))], rgb(color,113), 1)
+    for n in range(rays*10):
+        a, b = p(n,n/(rays*10)), p(n+1,(n+1)/(rays*10))
+        if U(0,1)>.97:
+            continue
+        path = []
+        for k in range(11):
+            t = k/10
+            q = 1-.086*sin(pi*t)
+            path.append((x+(a[0]+(b[0]-a[0])*t-x)*q,
+                         y+(a[1]+(b[1]-a[1])*t-y)*q+sin(pi*t)*.023*h))
+        line(path,rgb(color,U(49,155)),.91)
+        if n%9==0:
+            u,v = path[6]
+            oval(u,v+1,1.7,2.1,rgb(color,129))
+
+
+def bole(x, y, w, dark, lit, near=False):
+    reach = 1 if x<554 else -1
+    def p(a,b):
+        return x+reach*a*w, y+b*w
+    taper(p(.09,.95),p(-.65,-2.1),p(.14,-9.3),w*.82,dark)
+    for i in range(8):
+        taper(p(U(-.37,.47),-1.4),p(U(-.4,.75),-.22),
+              p(U(-1.74,1.94),U(.56,1.16)),w*U(.12,.45),dark)
+    for i in range(13):
+        a = U(.31,.55)
+        taper(p(a,-.068),p(a-.45,-1.64),p(a-.33,-5.21),w*U(.009,.042),
+              rgb(lit,U(46,145)))
+    for i in range(7):
+        t = U(-5.2,-2.8)
+        end = p(U(1.18,3.72)*(-1 if i%3==0 else 1), t-U(.66,2.8))
+        knot = p(U(.11,.83),t-.29)
+        taper(p(-.28,t+.92),knot,end,w*U(.15,.37),dark)
+        if near:
+            line([knot,end],rgb(lit,76),w*.017)
+            for j in range(22):
+                leaf(end[0]+U(-43,43),end[1]+U(-21,17),U(-.1,2.9),U(25,81),
+                     U(3,11),dark,12,lit)
+
+
+def cocoon(x, y, h):
+    halo(x,y,h*1.14,"f48055")
+    line([(x,0),(x,y)],"78517c",1.9)
+    line([(x+1,0),(x+1,y)],"bea2ab",.6)
+    for t in [.73,.87,.93]:
+        star(x,y*t,h*.067,"f5cca2")
+    def p(a,b):
+        return x+a*h,y+b*h
+    leaf(*p(0,.56),-pi/2,1.22*h,h*.31,"633453",0)
+    leaf(*p(0,.5),-pi/2,h,h*.24,"fe9d60",0)
+    leaf(*p(0,.42),-pi/2,.76*h,h*.152,"ffe4a5",0)
+    for i in range(17):
+        t = i/16
+        v = t*1.04-.54
+        w = sin(pi*t)*.28
+        for side in [-1,1]:
+            taper(p(w*side,v),p(-.18*side,v+.071),p(-w*side,v+.193),
+                  h*.029, C(["924160","ffd09a","bc6a65"]))
+
+
+def loom():
+    wash([(0,"241f42"),(118,"562d75"),(240,"7f478e"),(363,"563977"),
+          (560,"253159"),(670,"121d36")],537,275,283,121,[66,59,29])
+    for j in range(43):
+        x = U(28,1240)
+        w = U(18,47)
+        poly([(x,0),(x+w,0),(x+25+w*1.38,694),(x+28,694)],
+             rgb("422f6c",U(25,84)))
+    for j in range(3):
+        for i in range(21):
+            x = U(-90,1320)
+            w = U(43,77)
+            if abs(x-546)<155:
+                continue
+            bole(x,U(374,410),w,"613574","9b6794")
+    fog = gradient(ink.Y+grain(24)*8,[(331,"764e8e"),(443,"4d376f"),(575,"1b2c4f")])
+    k = np.clip((ink.Y-302)/90,0,1)[:, :, None]
+    ink.layer(np.asarray(ink.im)*(1-k)+fog*k)
+    mist(417,53,"ce8fda")
+    for i in range(110):
+        x = U(12,1278)
+        y = U(451,498)
+        leaf(x,y,U(-2.46,-.86),U(23,93),U(1,14),"352755",U(-8,5))
+    mist(461,39,"af5ca9")
+    silk(530,225,195,178,"ffe4bb")
+    for x,y,w in [(147,421,83),(322,466,71),(858,413,84),(1012,428,77)]:
+        bole(x,y,w,"35224e","87527a",True)
+    # Night-blooming violet shelf fungi mark the approach to the gallery.
+    for x,y,w in [(69,598,152),(173,516,148),(1054,526,184),(1268,611,149)]:
+        bole(x,y,w,"161932","774473",True)
+        for i in range(12):
+            r = U(.083,.23)*w
+            px, py = x+U(.196,.354)*w,y-U(.44,1.91)*w
+            cap = [(px+r*cos(t),py-r*.423*sin(t)) for t in np.linspace(0,pi,24)]
+            taper((px,py),(px-r*.72,py+r*.4),(px-r*1.67,py+r*.58),r*.28,"431d4c")
+            poly(cap,"783566")
+            line(cap,"c26a80",.85)
+            oval(px,py,r,r*.19,"8d4574")
+            oval(px,py,r*.94,r*.145,"4d2956")
+            for j in range(10):
+                line([(px,py),(px+cos(j*.31)*r*.86,py+r*.12*sin(j*.31))],"c7597b",.65)
+            for j in range(7):
+                oval(px+r*U(-.51,.55),py-r*U(.22,.36),r*.067,r*.041,"d39199")
+    for i in range(3):
+        mist(544+i*31,57,"803e8c")
+    for a,b,h in [(250,92,132),(66,260,93),(392,721,63),(864,1062,61)]:
+        for j in range(4):
+            path = [(a+(b-a)*t,123+4*h*t*(1-t)+j*3) for t in np.linspace(0,1,51)]
+            line(path,rgb("ca98bc",U(72,158)),U(.6,1.7))
+            for px,py in path[6::9]:
+                oval(px,py+2,1.4,2.3,"c49ac7")
+    for x,y,h in [(91,262,47),(176,312,63),(331,239,43),(780,201,44),(930,299,53),
+                  (1009,204,33),(1169,258,68)]:
+        cocoon(x,y,h)
+    silk(211,217,135,138,"e0a7dd",11)
+    silk(924,216,95,141,"dfa7da",12)
+    for edge, direction in [(0,1),(1280,-1)]:
+        for j in range(180):
+            x = edge+direction*U(-60,529)
+            h = U(48,233)*(1-abs(x-edge)/670)
+            a = U(-2.63,-.54)
+            c = C(["131b36","1b1c3a","281e47","382055"])
+            if j%4:
+                leaf(x,640,a,h,h*.094,c,U(-33,39),"4b2d67")
+            else:
+                sprig(x,621,a,h,direction*h*.62,c,"532957")
+    for x,y in [(46,114),(242,103),(379,79),(826,75),(1100,68)]:
+        for j in range(5):
+            a = U(-29,28)
+            h = U(62,146)
+            sprig(x+a,y+U(-25,8),1.58,h,a,"272142","9d4876")
+    dust(64,126,1083,343,349,"ffaf8f")
+
+
+PLATES = [brine, flint, loom]
 
 if __name__ == "__main__":
     for i, draw in enumerate(PLATES):
