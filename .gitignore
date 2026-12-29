@@ -1,7 +1,16 @@
-# Godot 4 keeps imported resources and local editor credentials here.
-# Track the source-side .import and .uid files.
+# Godot 4 caches and local editor credentials. Track script .uid files.
 .godot/
 export_credentials.cfg
+
+# This is a source-only checkout. Runtime media and its import settings
+# stay with the local project. Keep the notices under assets/.
+/assets/**/*.png
+/assets/**/*.webp
+/assets/**/*.svg
+/assets/**/*.ttf
+/assets/**/*.import
+/sound/music/
+/sound/strokes/
 
 # Editors, export templates, test output and desktop builds
 .tools/
