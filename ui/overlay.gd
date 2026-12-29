@@ -54,16 +54,16 @@ func menu_page():
 	center(640,top+102,extra.get(h.menu,""),20,PALE,SANS,601)
 	if h.menu=="guide":
 		var entries = [
-			["Plan","Place one card per stop. Switch cards to swap them."],
-			["Guard","Odd stops block pins. Even stops gather ink for Orra."],
+			["Plan","Move cards with "+key("left")+" / "+key("right")+". Guard two or more pins."],
+			["Guard","Pin stops protect the nest. Drops buy calls in battle."],
 			["Move","%s / %s    ·    %s jump    ·    %s dash" % [key("left"),key("right"),key("jump"),key("dash")]],
 			["Charcoal","%s fires forward. Hit the open plate three times for ink." % key("act")],
 			["Companions","%s / %s select. %s spends one ink." % [key("prev"),key("next"),key("use")]],
 			["Explore","Call a friend on a glowing track to earn a mark."],
 			["Borrow","Stand on the escaped print. %s calls it for free."%key("use")],
 			["Learn","Two marks unlock a response. Choose one at camp."],
-			["Pins","Jump or move away from the marked spot."],
-			["Crease","Jump over the fold or stay on a ledge."]]
+			["Pins","Leave the red target. Stand between falling lanes."],
+			["Waves","Jump or stay on a ledge. Fire at green targets."]]
 		for i in entries.size():
 			txt(345,top+118+i*39,entries[i][0],20,GOLD,BOLD,113)
 			txt(476,top+118+i*39,entries[i][1],19,CHALK,SANS,457)

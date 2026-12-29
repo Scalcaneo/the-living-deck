@@ -433,7 +433,11 @@ func combat_hint():
 		text = "Move out of the stripes" if timing.rain else "Dodge falling feathers" if s.boss else "Dodge falling pins"
 		if timing.open: text += "   ·   "+key("act")+"  Fire"
 		col = CORAL
-	if wave or (t>=timing.crouch and t<timing.crease):
+	var perched = s.grounded and s.y<300
+	if perched and not timing.open and not (falling or timing.rain) and (wave or t>=timing.crouch and t<timing.crease):
+		text = "Above the wave   ·   Safe"
+		col = MINT
+	elif not perched and (wave or (t>=timing.crouch and t<timing.crease)):
 		text = ("Bell wave" if s.boss else "Floor crease")+"   ·   "+key("jump")+"  Jump"
 		col = CORAL
 	txt(1234,134,text,23,col,BOLD,354,2)
@@ -447,6 +451,8 @@ func combat_hint():
 	elif timing.open and s.hits==0:
 		hint = (key("right")+"   Face right" if s.facing<0 else
 			("Tap " if opts.toggle else "Hold ")+key("act")+"   Hit the glowing "+("bell" if s.boss else "plate"))
+	elif not timing.open and age.get("dust",200)<25 and s.hits==0 and t>=timing.pins[2] and t<timing.crouch:
+		hint = "Wait for the "+("bell" if s.boss else "plate")+" to glow green"
 	elif wave and s.grounded and s.y>300:
 		hint = key("jump")+"   Jump the "+("wave" if s.boss else "fold")
 	if hint and not timing.rain and age.get("borrow",200)>67 and age.get("unpin",200)>65:
@@ -500,11 +506,14 @@ func status():
 	var id = s.ids[s.selected]
 	var call = ["High leap","Catch pins","Block hits"][s.selected]+"   ·   1 ink"
 	if s.pinned>=0 and not s.borrowed:
-		call = "Free   ·   "+s.ids[s.pinned].capitalize()+" on the print"
+		if h.game.can_borrow():
+			call = "Borrow "+s.ids[s.pinned].capitalize()+"   ·   Free"
+		elif s.pinned==s.selected:
+			call = "Pinned   ·   Find the gold print"
 	elif age.get("borrow",300)<112:
 		call = "Borrowed "+last_borrow.capitalize()+"   ·   Free"
 	elif s.pinned==s.selected:
-		call = "Pinned   ·   Cycle cards"
+		call = "Pinned   ·   "+key("next")+"  Switch"
 	elif s.cd[s.selected]:
 		call = id.capitalize()+"   ·   %.1f s"%(s.cd[s.selected]/60.0)
 	elif s.ink==0:

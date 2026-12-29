@@ -49,7 +49,7 @@ func migration():
 	var stats = h.game.forecast_route() if plan else s
 	draw_rect(SCREEN,Color("0419278e"))
 	txt(48,71,"The Folding Marsh",55,IVORY,serif)
-	txt(51,108,"Block pins at odd stops. Gather ink at even stops.",23,CHALK,SANS,706)
+	txt(51,108,"Keep the nest intact for two laps. Each ink drop buys one call.",22,CHALK,SANS,720)
 	for i in 156:
 		var a = PI + TAU*i/156
 		var p = station(a)
@@ -78,6 +78,8 @@ func migration():
 		var danger = i%2==1
 		var selected = plan and index==s.selected
 		var border = CORAL if danger else MINT
+		if plan and index<0 and danger and not stats.stitches:
+			ring(p.x,p.y,64+sin(clock*3)*2,CORAL,2.5)
 		if selected:
 			ring(p.x,p.y,66+sin(clock*3)*2,GOLD,2.5)
 			for j in [1,-1]:
@@ -93,7 +95,7 @@ func migration():
 			center(p.x,p.y+19,"−1 stitch",17,CORAL,BOLD,78)
 		else:
 			ink(p.x,p.y-6,28,MINT)
-			center(p.x,p.y+24,"Forage",16,MINT,BOLD,74)
+			center(p.x,p.y+24,"+1 ink",17,MINT,BOLD,74)
 		slab(Rect2(p.x-33,p.y+41,66,31),NIGHT,border,7)
 		center(p.x-12,p.y+63,i,20,IVORY,BOLD)
 		if danger: pin_icon(p+Vector2(11,57),CORAL)
@@ -107,18 +109,24 @@ func migration():
 		ring(current_pos.x,current_pos.y,64,IVORY,3)
 	else:
 		nest(Vector2(405,292))
-	var title = "After two laps" if plan else "Lap %d of 2" % s.lap
+	var title = "Predicted finish" if plan else "Lap %d of 2" % s.lap
 	if not stats.stitches:
 		title = "Nest at risk" if plan else "Nest torn"
 	center(405,346,title,35,IVORY,serif)
 	divider(405,366,206)
-	center(345,412,str(stats.stitches)+"/4",37,GOLD,BOLD)
+	center(345,412,str(stats.stitches)+"/4",37,GOLD if stats.stitches>2 else CORAL,BOLD)
+	for i in 4:
+		var x = 318+18*i
+		var c = GOLD if i<stats.stitches else Color("78534e")
+		line(x-5,454,x+5,463,c,2)
+		line(x-5,463,x+5,454,c,2)
+	for i in 5: ink(437+i*15,460,11,MINT if i<stats.ink else Color("395961"))
 	center(345,437,"Stitches",19,CHALK)
 	ink(430,401,29)
 	center(472,412,str(stats.ink)+"/5",37,MINT,BOLD)
 	center(467,437,"Ink",19,CHALK)
 	pane(Rect2(796,61,438,540))
-	center(1015,118,"Station your cards" if plan else ("On the move" if stats.stitches else "Journey ended"),37,IVORY,serif,379)
+	center(1015,118,"Place your companions" if plan else ("On the move" if stats.stitches else "Journey ended"),37,IVORY,serif,379)
 	for i in 3:
 		var id=s.ids[i]
 		var p = s.stops[i]
@@ -144,8 +152,22 @@ func migration():
 		center(1015,523,"The nest came apart.",26,CORAL,BOLD)
 		center(1015,557,"Try guarding two pin stops.",21,IVORY)
 	elif plan:
-		center(1015,521,"The nest will tear." if not stats.stitches else "Guard two or more pin stops.",22,CORAL if not stats.stitches else CHALK,BOLD,377)
-		center(1015,556,"Foraging gives you more ink for the duel.",20,PALE,SANS,377)
+		var who = s.ids[s.selected].capitalize()
+		var line_one = "Every pin is blocked. You have one call."
+		var line_two = "Try "+key("right")+" to send "+who+" for ink."
+		if stats.stitches==0:
+			line_one = "The nest tears before you reach camp."
+			var empty = 1
+			while empty in s.stops: empty+=2
+			var index = s.selected
+			if s.stops[index]%2:
+				index = (index+1)%3
+			line_two = "Move "+s.ids[index].capitalize()+" to pin "+str(empty)+" to save it."
+		elif stats.stitches<4:
+			line_one = "Two stitches buy two extra calls."
+			line_two = "Keep this trade or move back to a pin."
+		center(1015,519,line_one,22,CORAL if not stats.stitches else IVORY,BOLD,377)
+		center(1015,555,line_two,21,MINT,SANS,377)
 	else:
 		var msg = "The nest drifts on."
 		if s.stops.has(s.stop):
@@ -159,8 +181,8 @@ func migration():
 		command(51,681,"use","Replan",184,true)
 		return
 	command(40,681,"use","Set out" if plan else ("Play" if h.stepping else "Hold"),165,true)
-	command(223,681,"act","Resolve",157)
-	command(386,681,"jump","Step",164)
+	command(220,681,"act","Skip travel",173)
+	command(402,681,"jump","One stop",176)
 	if plan:
 		txt(590,689,key("prev")+" / "+key("next")+"   Card      ·      "+key("left")+" / "+key("right")+"   Move",22,IVORY,BOLD,468)
 
@@ -170,11 +192,11 @@ func station_label(i, stats, plan):
 	if plan:
 		var visits = stats.visits[i]
 		if not guards:
-			return "Forage   +%d ink"%visits
+			return "Gather   +%d ink"%visits
 		var marks = mini(visits,2-s.mem[id].guard)
 		if not marks or s.challenge:
-			return "Guard   ·   Pin"
-		return "Guard   +%d mark"%marks+("s" if marks!=1 else "")
+			return "Blocks pins"
+		return "Block pins   +%d Guard"%marks
 	var visits = 0
 	for e in stats.events:
 		if e.id==id and e.kind in ["guard","forage"]:
@@ -186,15 +208,26 @@ func station_label(i, stats, plan):
 	return "Blocked %d pin"%visits+("s" if visits!=1 else "")
 
 func camp():
-	water(545,435,82,110)
+	if s.boss:
+		draw_texture_rect(ROOKERY,SCREEN,false)
+	else:
+		water(545,435,82,110)
 	draw_rect(SCREEN,Color("091c2d6b"))
 	var index = s.selected
 	var id = s.ids[index]
 	var track = s.choice[id]
 	var show_response = h.preview>=0
 	var active = h.preview if show_response else TRACKS.find(track)
-	txt(50,75,"Reedbank camp",56,IVORY,serif)
-	txt(52,110,"Your companions keep their original gifts on this journey." if s.challenge else "Take your time. Change a learned response whenever you return.",21,CHALK,SANS,633)
+	txt(50,75,"Rookery camp" if s.boss else "Reedbank camp",56,IVORY,serif)
+	var invitation = "Guard a pin twice to learn a new gift."
+	if s.challenge: invitation = "Your companions keep their original gifts on this journey."
+	elif not show_response and track=="base" and s.mem[id].guard>=2:
+		invitation = id.capitalize()+" blocked two pins. Press "+key("right")+" to equip "+NAMES[index][0]+"."
+	elif show_response and TRACKS[active]!=track:
+		invitation = "Preview only. "+(ABILITIES[index] if track=="base" else NAMES[index][TRACKS.find(track)-1])+" is still equipped."
+	elif track!="base":
+		invitation = "Equipped   ·   "+NAMES[index][TRACKS.find(track)-1]+". Change it any time at camp."
+	txt(52,110,invitation,22,CHALK,SANS,615)
 	for i in 3:
 		var selected = i==index
 		var x = 153+189*i
@@ -237,7 +270,11 @@ func camp():
 				line(l+5,bottom,l+5,floor_y,Color("d49c67"),2)
 		beasts.draw(self,id,anchor,size,clock,"reunion",-1,beat)
 	center(350,570,["She tests my wrist with her whiskers.","One stitch for every empty cocoon.","He presses a little brass key into my hand."][index],26,IVORY,ITALIC,628)
-	center(350,610,"This journey uses base actions only." if s.challenge else "Call a companion on a glowing track to earn Explore.",20,PALE,SANS,632)
+	var goal = "Call "+id.capitalize()+" on a glowing print to earn Explore."
+	if s.challenge: goal = "This journey uses base actions only."
+	elif show_response and active==1 and s.mem[id].guard<2:
+		goal = "Stop a pin on the route or protect Lio in battle to earn Guard."
+	center(350,610,goal,20,PALE,SANS,632)
 	pane(Rect2(687,47,557,565))
 	txt(726,105,"Companion memory" if not s.challenge else "No memory challenge",35,IVORY,serif,362)
 	ink(1141,94,28)
@@ -263,10 +300,11 @@ func camp():
 		txt(738,y+69,BASE[index] if j==0 else TEACH[index][j-1],21,CHALK if learned else PALE,SANS,451)
 		hit(box,"learn"+str(j))
 	divider(965,503,425)
-	center(965,541,"Hold "+key("act")+" to throw charcoal when Orra opens." if not opts.toggle else "Toggle "+key("act")+" to fire at Orra’s open plate.",21,IVORY,BOLD,465)
+	var foe = "Vesper’s bell" if s.boss else "Orra’s plate"
+	center(965,541,("Tap " if opts.toggle else "Hold ")+key("act")+" when "+foe+" glows green.",21,MINT,BOLD,465)
 	center(965,572,key("jump")+"  Jump      "+key("dash")+"  Dash      "+key("use")+"  Call for one ink",19,CHALK,SANS,466)
 	controls()
-	command(40,681,"use","Face Orra",201,true)
+	command(40,681,"use","Face Vesper" if s.boss else "Face Orra",201,true)
 	command(273,681,"act","Reunion",171)
 	txt(487,689,key("prev")+" / "+key("next")+"   Companion      ·      "+key("left")+" / "+key("right")+"   Response",22,IVORY,BOLD,573)
 
