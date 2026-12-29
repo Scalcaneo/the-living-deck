@@ -603,7 +603,151 @@ def prism():
     dust(60,126,1161,326,226,"adffff")
 
 
-PLATES = [brine, flint, loom, prism]
+def pagoda(x,y,w,n):
+    """Roofs curl back into the wind. The plinth is a shard of floating rock."""
+    def p(a,b):
+        return x+w*a,y+w*b
+    for j in range(18):
+        u = -.57+j/15
+        v = U(.59,1.7)-abs(u)*.74
+        taper(p(u,0),p(.68*u,v*.78),p(.28*u,v),U(.1,.27)*w,
+              C(["102735","133443","1c4250","102237"]))
+        line([p(u,0),p(u*.6,v*.54)],"486354",w*.013)
+    for j in range(23):
+        a = U(-.58,.58)
+        leaf(*p(a,.02),U(-2.7,-.6),w*U(.04,.26),w*.04,"153036",w*.065,"587950")
+    for j in range(10):
+        a = U(-.48,.54)
+        for h in range(1,12):
+            u = a+sin(h*.54)*.041
+            v = h*.052
+            leaf(*p(u,v),.69 if h%2 else 2.43,w*.17,w*.034,
+                 C(["1e4248","49715c","294546"]),2,"768454")
+    for j in range(n):
+        s = 1-j*.093
+        b = -j*.41
+        def q(u,v):
+            return p(u*s,v*.91+b)
+        poly([q(-.4,0),q(.4,0),q(.4,-.35),q(-.4,-.35)],"372532")
+        for u in [-.31,-.19,-.07,.07,.19,.31]:
+            line([q(u,-.26),q(u,-.04)],"c85236",.068*w)
+            line([q(u,-.219),q(u,-.08)],C(["ffcf6d","ff9d51","2e3641"]),w*.045)
+        for v in [0,-.29]:
+            line([q(-.56,v),q(.56,v)],"192239",.082*w)
+            line([q(-.53,v-.035),q(.53,v-.035)],"cd663e",.021*w)
+        for d in [-1,1]:
+            roof = [q(u*d,v) for u,v in [(0,-.27),(.49,-.29),(.79,-.48),
+                    (.49,-.437),(.27,-.505),(0,-.727)]]
+            poly(roof,"112739")
+            line(roof[:3],"b67d3a",.023*w)
+            line(roof[2:],"41817b",.018*w)
+            taper(q(d*.71,-.41),q(d*.84,-.48),q(d*.86,-.59),
+                  .025*w,"ffbc50")
+            for step in range(1,5):
+                line([q(0,-.698), q(.26*d,-.472),
+                      q(d*step*.135,-.31-step*.009)],"344c4a",.009*w)
+    line([p(0,-n*.41-.21),p(0,-n*.41-.67)],"382834",.03*w)
+    for i in range(3):
+        oval(*p(0,-n*.41-.42-i*.08),w*(.073-.014*i),w*.021,"dea743")
+
+
+def skybridge(x0,y0,x1,y1,sag,depth):
+    def p(t,h):
+        return x0+(x1-x0)*t, y0+(y1-y0)*t+sag*4*t*(1-t)+h*depth
+    count = int((x1-x0)/(18*depth))
+    for i in range(count+1):
+        a = i/count
+        x,y = p(a,-27)
+        line([p(a,-27),p(a,8)],"162734",depth*5.2)
+        line([p(a,-24),p(a,2)],"a93f32",depth*2.9)
+        oval(x,y,depth*3,depth*4,"cd8f45")
+        if i%4==2:
+            x,y = p(a,5)
+            taper((x,y),(x+9*depth,y+27*depth),(x+42*depth,y+34*depth),
+                  7*depth,"8a4236")
+    for j, w, color in [(-19,5,"102d37"),(-20,2,"bd4f32"),(-10,2,"713835"),
+                          (1,10,"0d2233"),(-3,1.8,"d2934a")]:
+        line([p(i/93,j) for i in range(94)],color,w*depth)
+
+
+def tempest():
+    x,y = ink.X-542,ink.Y-242
+    r = np.hypot(x*.82,y*1.12)
+    a = np.arctan2(y*1.12,x*.82)
+    spirals = .48*np.cos(a*6+.055*r)+.18*np.cos(a*12+.102*r)
+    chop = grain(27)*6+grain(6)*1.8
+    sky = gradient(r+spirals*np.minimum(r*.24,73)+chop,[
+         (32,"fffcc1"),(59,"ffd877"),(84,"e99751"),(124,"718560"),
+         (179,"32786c"),(269,"195264"),(430,"10253a")])
+    ink.layer(sky)
+    # Broken brushstrokes curl around the incandescent eye in a single direction.
+    def spin(r,a):
+        return 542+r*cos(a)/.82,242+r*sin(a)/1.12
+    for i in range(1924):
+        a = U(-pi,pi)
+        r = U(41,456)
+        h = U(.033,.67)
+        c = C(["ffe086","ffeaaa","ffc15f"] if r<123 else
+              ["ffc568","fbb15c","81caa0","97ebbd","0e3844"])
+        taper(spin(r,a),spin(r+44*h,a+h*.54),spin(r+110*h,a+h),
+              U(.41,4.51),rgb(c,U(13,83)))
+    for i in range(88):
+        a = i*TAU/88
+        line([spin(37,a),spin(46 if i%4 else 55,a)], "fffdc9",1)
+    line([spin(45,i*TAU/128) for i in range(129)],"fffab4",1)
+    halo(542,242,138,"fff19c")
+    # Lightning illuminates the rock from behind.
+    for x0,y0,x1,y1 in [(358,162,409,356),(745,167,652,331),(267,203,383,392)]:
+        path = [(x0+(x1-x0)*t+U(-29,23),y0+(y1-y0)*t) for t in np.linspace(0,1,14)]
+        for w,alpha in [(11,30),(4,65),(1.34,172)]:
+            line(path,rgb("fffcc1",alpha),w)
+        for j in [3,7]:
+            x,y = path[j]
+            line([(x,y),(x-21,y+8),(x-28,y+25),(x-51,y+37)],rgb("fffadb",137),1)
+    for j in range(73):
+        x = U(-42,1270)
+        y = U(329,459)+82-abs(x-543)*.26
+        taper((x,701),(x+U(-56,45),y),(x,y),U(33,115),"1d4a51")
+    mist(389,69,"c0ca8e",169)
+    skybridge(250,287,506,388,33,.51)
+    skybridge(471,395,838,281,28,.48)
+    pagoda(485,392,41,2)
+    pagoda(795,321,64,3)
+    pagoda(240,302,58,2)
+    pagoda(384,344,43,2)
+    # Wind in the chasm. The central span carries the migration off the page.
+    k = np.clip((ink.Y-339)/158,0,1)[:,:,None]
+    cloud = gradient(ink.Y+grain(21)*7,[(340,"7aa476"),(439,"245963"),(573,"0b2a49")])
+    ink.layer(np.asarray(ink.im)*(1-k)+cloud*k)
+    mist(451,111,"aad6aa")
+    skybridge(142,334,922,337,123,1)
+    skybridge(916,334,1310,256,93,1)
+    pagoda(932,349,108,4)
+    pagoda(115,342,117,3)
+    for edge,d in [(0,1),(1280,-1)]:
+        for i in range(56):
+            x = edge+d*U(-18,383)
+            y = 337+.83*abs(x-edge)+U(-71,31)
+            taper((x,763),(x-d*34,y+77),(x,y),U(32,68),
+                  C(["132635","0f2234","133443"]))
+        for i in range(28):
+            x = edge+d*U(-61,255)
+            h = U(94,211)
+            sprig(x,654,U(-2.33,-1.29),h,d*U(62,109),"0c2332","395548")
+    shade = np.clip((ink.Y-386)/54,0,1)*np.clip((525-ink.Y)/79,0,1)
+    sky = np.asarray(ink.im)
+    ink.layer(sky+shade[:,:,None]*([18,62,78]-sky)*.42)
+    for i in range(600):
+        x = U(28,1246)
+        y = U(80,540)
+        line([(x,y),(x+U(6,39),y+U(1,9))],rgb("f5ffb9",U(14,53)),.71)
+    for i in range(60):
+        x = U(123,911)
+        y = U(159,384)
+        leaf(x,y,U(-.54,.37),U(4,13),U(1,3),C(["ffb953","d66937","713937"]),1)
+
+
+PLATES = [brine, flint, loom, prism, tempest]
 
 if __name__ == "__main__":
     for i, draw in enumerate(PLATES):
