@@ -11,6 +11,8 @@ const CUES = {
 	"practice": preload("res://sound/music/practice.ogg"),
 	"duel": preload("res://sound/music/duel.ogg"),
 	"delayed": preload("res://sound/music/delayed.ogg"),
+	"vesper": preload("res://sound/music/vesper.ogg"),
+	"tempest": preload("res://sound/music/tempest.ogg"),
 	"lost": preload("res://sound/music/lost.ogg"),
 	"won": preload("res://sound/music/won.ogg")
 }
@@ -27,6 +29,8 @@ static func scene(book:String, state:Dictionary) -> String:
 		return state.phase
 	if state.practice:
 		return "practice"
+	if state.boss:
+		return "tempest" if state.delayed else "vesper"
 	return "delayed" if state.delayed else "duel"
 
 func _ready():
@@ -55,7 +59,7 @@ func mix(next:String,dt:float,volume:float,paused:bool):
 	emphasis = maxf(0,emphasis-dt)
 	var target := .27 if paused else 1.0 - .36*smoothstep(0.0,.28,emphasis)
 	attenuation = move_toward(attenuation,target,dt*(7.5 if target<attenuation else 1.8))
-	var duration := .36 if current in ["won","lost","torn","duel","delayed"] else .80
+	var duration := .36 if current in ["won","lost","torn","duel","delayed","vesper","tempest"] else .80
 	var power := 0.0
 	for id in channels:
 		levels[id] = move_toward(levels[id],1.0 if current==id else 0.0,dt/duration)

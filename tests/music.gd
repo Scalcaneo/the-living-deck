@@ -23,6 +23,10 @@ func run():
 	rules.s.phase="duel"
 	rules.s.delayed=true
 	check(score.scene("game",rules.s)=="delayed","Second phase")
+	rules.s.boss=1
+	check(score.scene("game",rules.s)=="tempest","Bell storm")
+	rules.s.delayed=false
+	check(score.scene("game",rules.s)=="vesper","Bell keeper")
 	rules.practice(1)
 	check(score.scene("game",rules.s)=="practice","Practice part")
 	for id in Music.CUES:
@@ -51,5 +55,5 @@ func run():
 		voice.stop()
 	score.free()
 	await create_timer(.2).timeout
-	print("Score • 11 local loops, cue selection, crossfades, ducking, mute. Failures ",failures)
+	print("Score • 13 local loops, cue selection, crossfades, ducking, mute. Failures ",failures)
 	quit(1 if failures else 0)

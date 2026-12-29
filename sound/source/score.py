@@ -1,4 +1,4 @@
-"""Master the two original studio suites for seamless in-game use and a listening edition.
+"""Master the original studio suites for seamless in-game use and a listening edition.
 
 Run at repository root with Python, NumPy and FFmpeg. Input FLACs are lossless 48 kHz
 stereo. Boundaries in seconds, measured in the masters. Never edits the originals.
@@ -27,6 +27,8 @@ CUES = [
     ("practice", "The Rafter", "journey", 51.82, 67.90, 0.08, -25),
     ("duel", "Heron Press", "journey", 68.0, 103.99, 0.16, -23),
     ("delayed", "One Finger Apart", "journey", 104.0, 128.10, 0.15, -24),
+    ("vesper", "The Bell Keeper", "vesper", 0.0, 31.39, 0.32, -23),
+    ("tempest", "Feathers in Freefall", "vesper", 31.39, 64.0, 0.50, -23),
     ("lost", "A Frayed Thread", "journey", 129.67, 141.74, 0.29, -25),
     ("won", "Unfasten", "journey", 141.76, 159.00, 0.58, -23),
 ]
@@ -60,7 +62,7 @@ def encode(v):
 def render():
     GAME.mkdir(parents=True, exist_ok=True)
     ALBUM.mkdir(parents=True, exist_ok=True)
-    scores = {stem: master(stem) for stem in ["journal", "journey"]}
+    scores = {stem: master(stem) for stem in ["journal", "journey", "vesper"]}
     edition = ALBUM / "The Living Deck.wav"
     cues = ['TITLE "The Living Deck"', 'FILE "The Living Deck.wav" WAVE']
     with wave.open(str(edition), "wb") as album:
