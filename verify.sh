@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Run from the project root. Add --art for render-based inspection and sheet regeneration.
+# Run from the project root. Use --rules-only without media, or --art to regenerate sheets.
 set -euo pipefail
 engine=${GODOT:-.tools/godot}
 if ! test -x "$engine"; then
@@ -7,15 +7,26 @@ if ! test -x "$engine"; then
 fi
 mkdir -p .work
 export GODOT_SILENCE_ROOT_WARNING=1
-"$engine" --headless --import > .work/import.log 2>&1
-if grep -E 'ERROR:|SCRIPT ERROR:' .work/import.log; then exit 1; fi
 fixture() {
     name="$1"
     shift
     timeout 90 "$engine" "$@" --script "tests/$name.gd" -- --test 2>&1 | tee ".work/$name.log"
     if grep -q 'ERROR:' ".work/$name.log"; then exit 1; fi
 }
-for test_case in rules rules_replay barrage rookery cycle archive inputs session lesson motion cast walkthrough; do
+rules=(rules rules_replay barrage rookery archive lesson)
+if [[ ${1:-} == --rules-only ]]; then
+    for test_case in "${rules[@]}"; do
+        fixture "$test_case" --headless --fixed-fps 60
+    done
+    exit 0
+fi
+if [[ ! -f assets/marsh/arena.webp || ! -f sound/music/cover.ogg ]]; then
+    echo "Full verification needs the local media. See README.rst or run ./verify.sh --rules-only." >&2
+    exit 1
+fi
+"$engine" --headless --import > .work/import.log 2>&1
+if grep -E 'ERROR:|SCRIPT ERROR:' .work/import.log; then exit 1; fi
+for test_case in "${rules[@]}" cycle inputs session motion cast walkthrough; do
     fixture "$test_case" --headless --fixed-fps 60
 done
 fixture sound --headless
