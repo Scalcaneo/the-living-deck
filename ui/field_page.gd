@@ -34,6 +34,43 @@ func bookplate():
 	glint(-22,5,5,sepia)
 	draw_set_transform_matrix(Transform2D.IDENTITY)
 
+func lesson_cards(state):
+	# Leave room below the cards for Lio to finish jumping the fold.
+	var y = 282 if state.lesson==Page.SHIELD else 312
+	for i in 3:
+		var x = 442+i*198
+		var selected = state.selected==i
+		var tile = Rect2(x-87,y-21,174,42)
+		slab(tile,INK if selected else PAPER,SEPIA)
+		var col = IVORY if selected else INK
+		print_track(state.ids[i],Vector2(x-54,y),25,col)
+		center(x+15,y+8,state.ids[i].capitalize(),23,col,BOLD)
+		hit(tile,"pick"+str(i))
+
+func shield_wave(state,feet):
+	var gold = h.exercise.on_gold()
+	beasts.draw(self,"knell",Vector2(1030,539),156,clock,"guard" if gold else "idle",-1)
+	ink(996,351,37,INK)
+	txt(1021,355,"1 ink",23,INK,BOLD)
+	for shot in state.shots:
+		var x = (shot.x-shot.vx*h.motion.time_back/60.0)*2
+		var y = shot.y*2-75
+		var head = x-sign(shot.vx)*36
+		line(x,y,head,y,INK,4)
+		draw_circle(Vector2(head,y),9,RED,true,-1,true)
+		ring(head,y,9,INK,2)
+	if not gold:
+		return
+	# Match the golden wedges closing on Lio in a real crushing wave.
+	var left = 1.0-(state.since-Page.WINDUP)/float(Page.SIGNAL_TICKS)
+	for side in [-1,1]:
+		var x = feet.x+side*(32+minf(feet.x-178,130)*left)
+		for j in 5:
+			var v = Vector2(x,feet.y-57+22*(j-2))
+			var edge = [v+Vector2(side*10,-11),v,v+Vector2(side*10,11)]
+			path(edge,NIGHT,9)
+			path(edge,GOLD,5)
+
 func prologue():
 	var state = h.exercise.s
 	var step = state.lesson
@@ -46,22 +83,25 @@ func prologue():
 	for i in 29:
 		line(142,111+i*17,1138,111+i*17,Color("92653815"))
 	bookplate()
-	var titles = ["The first wet print","The folded corner","Crack the brass seal","A thread of silk","The rising fold","The way is clear"]
+	var titles = ["The first wet print","The folded corner","Crack the brass seal","A thread of silk","The rising fold","The way is clear","Knell’s counter"]
 	var notes = ["Three dry summers. Tonight a damp track crosses my page.",
 		"Sedge lifts the page. A moth slips out from underneath.",
 		"Three charcoal hits fill one drop of ink.",
 		"A drop of ink calls a friend. Purl can catch that pin.",
 		"The paper is buckling. Let the fold pass beneath your boots.",
-		"Sedge and Purl found the path. Knell is waiting by the canal."]
+		"Sedge and Purl found the path. Knell is waiting by the canal.",
+		"Knell brings a drop of ink. Call him when the signal turns gold."]
+	if step==Page.READY and state.seals:
+		notes[step] = "Match every gold call to break the armor. Then fire at the core."
 	txt(201,138,"L I O ’ S    F I E L D    J O U R N A L",17,SEPIA,BOLD)
 	txt(197,202,titles[step],65,INK,serif,688)
 	txt(201,245,notes[step],27,INK,ITALIC,729)
-	for i in 4:
-		var active = [0,0,1,2,3,4][step]
-		var x = 692+i*52
+	for i in 5:
+		var active = [0,0,1,2,3,4,4][step]
+		var x = 640+i*52
 		lozenge(x,132,9,11,INK)
 		lozenge(x,132,6,7,SEPIA if i<=active else PAPER)
-		if i<3: line(x+13,132,x+39,132,Color(INK,.54),1.5)
+		if i<4: line(x+13,132,x+39,132,Color(INK,.54),1.5)
 	# The visible crease and the floor of the lesson are the same height.
 	line(197,546,1111,546,Color("b78854"),5)
 	line(197,543,1111,543,INK,2)
@@ -125,15 +165,7 @@ func prologue():
 			beasts.draw(self,"purl",Vector2(1030,519),164,clock,"act",-1)
 			ink(996,351,37,INK)
 			txt(1021,355,"+1 ink",23,INK,BOLD)
-			for i in 3:
-				var x = 442+i*198
-				var selected = state.selected==i
-				var tile = Rect2(x-87,288,174,48)
-				slab(tile,INK if selected else PAPER,SEPIA)
-				var col = IVORY if selected else INK
-				print_track(s.ids[i],Vector2(x-54,312),25,col)
-				center(x+15,320,s.ids[i].capitalize(),23,col,BOLD)
-				hit(tile,"pick"+str(i))
+			lesson_cards(state)
 			if state.selected!=1:
 				action = "next" if state.selected==0 else "prev"
 				instruction = "Select Purl’s card"
@@ -152,8 +184,31 @@ func prologue():
 				line(x+49+i*12,536-i*7,x+67+i*15,536-i*7,SEPIA,2)
 			action = "jump"
 			instruction = "Jump now!" if x-feet.x<127 else ("Try again when the fold is close" if state.misses else "Jump over the red fold")
+		Page.SHIELD:
+			lesson_cards(state)
+			shield_wave(state,feet)
+			if state.selected!=2:
+				action = "next" if state.selected==1 else "prev"
+				instruction = "Select Knell’s card"
+			elif h.exercise.on_gold():
+				instruction = "Shield now   ·   Knell"
+			else:
+				action = ""
+				if state.events.slice(-5).any(func(e):return e.kind=="early" and state.t-e.tick<=Page.WINDUP):
+					instruction = "Too early   ·   Wait for gold"
+				elif state.misses:
+					instruction = "Try again   ·   Call on gold"
+				else:
+					instruction = "Crushing wave   ·   Call Knell on gold"
 		Page.READY:
-			beasts.draw(self,"knell",Vector2(928,544),142,clock,"idle",-1)
+			if state.seals:
+				slab(Rect2(365,286,550,49),INK,SEPIA)
+				center(640,318,"Knell cleared the shots   ·   +1 ink returned",24,MINT,BOLD,510)
+				if state.shield:
+					draw_circle(feet-Vector2(0,52),66,Color(MINT,.32),true,-1,true)
+					ring(feet.x,feet.y-52,66,INK,3)
+					ring(feet.x,feet.y-52,62,GOLD,3)
+			beasts.draw(self,"knell",Vector2(928,544),142,clock,"guard" if state.shield else "idle",-1)
 			beasts.draw(self,"purl",Vector2(1055,386),128,clock,"idle",-1)
 			instruction = "Back to practice" if h.lesson_only else "Open the marsh map"
 	var pose = "idle"
@@ -167,7 +222,19 @@ func prologue():
 	elif state.vx:
 		pose = "run"
 	actors.lio(self,feet,122,page_time/60,pose,state.facing,0,progress)
-	if action:
+	if step==Page.SHIELD and state.selected==2:
+		var gold = h.exercise.on_gold()
+		var signal_box = Rect2(402,572,476,48)
+		slab(signal_box,GOLD if gold else NIGHT,INK)
+		draw_circle(Vector2(430,596),17,INK,true,-1,true)
+		print_track("knell",Vector2(430,596),26,GOLD)
+		var label = key("use")+"   "+instruction if gold else instruction
+		center(655,604,label,22,NIGHT if gold else PALE,BOLD,399)
+		if gold:
+			var remaining = 1.0-(state.since-Page.WINDUP)/float(Page.SIGNAL_TICKS)
+			line(411,616,411+458*remaining,616,RED,4)
+		hit(signal_box,"use")
+	elif action:
 		command(402,596,action,instruction,476,true)
 	else:
 		center(640,602,instruction,24,SEPIA,BOLD)
