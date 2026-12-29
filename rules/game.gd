@@ -2,6 +2,7 @@ extends RefCounted
 ## The host calls tick once per 1/60 s. Everything needed to resume is in s.
 ## No nodes, real-time timers or device queries participate in the simulation.
 
+const Tour := preload("res://rules/gauntlet.gd")
 const VERSION := 1
 const IDS := ["sedge", "purl", "knell"]
 const HZ := 60
@@ -16,7 +17,10 @@ const TRACKS := [160, 470]
 const CAUSES := {
 	"pin": "Pin", "delayed": "Delayed pin", "crease": "Floor crease",
 	"drop": "Falling pin", "quill": "Bronze quill", "feather": "Feather rain",
-	"chime": "Bell wave"
+	"chime": "Bell wave", "bubble":"Bubble fan", "pearl":"Skipping pearl",
+	"magma":"Magma jet", "cinder":"Cinder train", "coal":"Hot coal",
+	"silk":"Silk curtain", "spindle":"Needle pair", "glass":"Mirror ray",
+	"facet":"Glass shard", "bolt":"Reverse lightning", "thunder":"Storm fan"
 }
 
 var s: Dictionary
@@ -176,31 +180,31 @@ func start_duel() -> void:
 
 
 func advance_boss() -> bool:
-	if s.practice or s.boss != 0 or s.phase != "won":
+	if s.practice or s.boss >= Tour.NAMES.size()-1 or s.phase != "won":
 		return false
-	# Keep the same expedition's supplies but give the rookery its own
+	# Keep the same expedition's supplies but give each boss its own
 	# award budget. A retry still draws from the current encounter.
-	s.boss = 1
+	s.boss += 1
 	s.encounter += 1
 	retry()
 	return true
 
 
 func practice(phase := 1) -> void:
-	s.practice = clampi(phase, 1, 4)
-	s.boss = int(s.practice >= 3)
+	s.practice = clampi(phase, 1, Tour.DRILLS.size())
+	s.boss = int((s.practice-1)/2)
 	s.route_ink = INK_CAP
 	_spawn()
 	s.phase = "duel"
 
 
 func _spawn() -> void:
-	var enraged: bool = s.practice in [2,4]
-	var hp := 9 if enraged else 18
-	if not s.boss:
-		hp = 7 if enraged else 15
+	var enraged: bool = s.practice>0 and s.practice%2==0
+	var hp:int = Tour.HP[s.boss]
+	if enraged:
+		hp = int(hp/2)
 	s.merge({
-		"t": 0, "events": [], "pending": {}, "shots": [], "lanes": [],
+		"t": 0, "seals":0, "rubs":0, "events": [], "pending": {}, "shots": [], "lanes": [],
 		"x": 270.0, "y": FLOOR_Y, "facing": 1, "vx": 0.0, "vy": 0.0,
 		"grounded": true, "grace": 0, "jump_buf": 0, "dash_buf": 0, "use_buf": 0, "act_buf": 0,
 		"hearts": HEARTS, "ink": s.route_ink, "hp": hp,
@@ -221,6 +225,7 @@ func tick(input := {}) -> void:
 	elif s.phase == "duel":
 		var timing := score()
 		_controls(input)
+		_counter(timing)
 		_attack(timing)
 		_motion()
 		_damage(_contacts(), timing.open)
@@ -232,7 +237,13 @@ func tick(input := {}) -> void:
 
 
 func score() -> Dictionary:
+	return Tour.read(s, _clock())
+
+
+func _clock() -> Dictionary:
 	var extra := 30 if s.longer else 0
+	if s.boss>=2:
+		return Tour.score(s,extra)
 	if s.boss:
 		return _rookery_score(extra)
 	var cycle := 540 + extra * 2
@@ -277,7 +288,35 @@ func _rookery_score(extra: int) -> Dictionary:
 	}
 
 
+func _counter(timing: Dictionary) -> void:
+	if not timing.ready:
+		return
+	var index:int = timing.animal
+	var live:bool = [s.launch>0 and not s.grounded, s.net>0, s.shield>0][index]
+	if live:
+		s.seals |= 1 << timing.slot
+		s.ink = mini(INK_CAP,s.ink+1)
+		_remember(IDS[index],"guard")
+		_event("counter",IDS[index])
+		# The wave breaks into harmless ink. Keep the player's shots in flight.
+		s.shots = s.shots.filter(func(shot): return shot.kind in ["mark","return"])
+		if index==1 and s.choice.purl=="guard" and not s.healed:
+			s.hearts = mini(HEARTS,s.hearts+1)
+			s.healed = true
+			_event("heal","purl")
+	elif timing.beat==timing.due:
+		_event("miss",IDS[index])
+		if not s.invuln:
+			_take_hit(Tour.IMPACT[index])
+
+
 func _attack(timing: Dictionary) -> void:
+	if s.boss>=2:
+		var before:int = s.shots.size()
+		Tour.volley(s,timing)
+		if s.shots.size()>before:
+			_event("volley",s.shots.back().kind)
+		return
 	if timing.beat == timing.drop:
 		for x in timing.lanes:
 			_fire("feather" if s.boss else "drop", x, 92, 0, 290)
@@ -342,8 +381,8 @@ func _controls(input: Dictionary) -> void:
 		s.use_buf = 0
 	if s.act_buf and not s.act_cd:
 		s.act_buf = 0
-		s.act_cd = 24
-		_fire("mark", s.x, s.y - 24, s.facing * 240.0, 0)
+		s.act_cd = 16 if s.boss>=2 else 24
+		_fire("mark", s.x, s.y - 24, s.facing * (352.0 if s.boss>=2 else 240.0), 0)
 
 
 func _jump(speed: float) -> void:
@@ -380,6 +419,9 @@ func _motion() -> void:
 		shot.x += shot.vx / HZ
 		shot.y += shot.vy / HZ
 
+	if s.boss>=2:
+		Tour.shape(s)
+
 
 func tracks() -> Array:
 	if not s.boss:
@@ -401,15 +443,24 @@ func can_borrow() -> bool:
 
 func _use() -> bool:
 	var free := can_borrow()
+	if free and s.phase=="duel" and s.selected!=s.pinned:
+		var timing := score()
+		if timing.ready and timing.animal==s.selected:
+			free = false
 	var index: int = s.pinned if free else s.selected
 	var id: String = IDS[index]
+	var rescue:bool = index==s.pinned and not s.borrowed and not free
+	var cost := 2 if rescue else 1
 	if free:
 		s.borrowed = true
 		_event("borrow", id)
-	elif s.ink <= 0 or s.cd[index] or index == s.pinned:
+	elif s.ink < cost or s.cd[index]:
 		return false
 	else:
-		s.ink -= 1
+		if rescue:
+			s.borrowed = true
+			_event("rescue",id)
+		s.ink -= cost
 		_event("use", id)
 	s.cd[index] = 300
 	if track() >= 0:
@@ -495,22 +546,35 @@ func _damage(contacts: Array, vulnerable: bool) -> void:
 	# All interceptions resolve before any damage. Test victory only after both
 	# sides have been processed, so projectile insertion order cannot decide a tie.
 	for shot in contacts:
-		if shot.kind == "mark" and not vulnerable:
+		if shot.kind in ["mark","return"] and not vulnerable and not (shot.kind=="return" and s.seals==score().need):
 			_event("dust", "", shot.x, shot.y)
+			if shot.kind=="mark":
+				_rub()
 		elif shot.kind in ["mark", "return"]:
 			s.hp = maxi(0, s.hp - 1)
 			_event("damage", "", shot.x, shot.y)
 			if shot.kind == "mark":
 				s.hits += 1
-				if s.hits % 3 == 0:
-					s.ink = mini(INK_CAP, s.ink + 1)
+				_rub()
 		elif s.invuln == 0:
-			s.hearts -= 1
-			s.invuln = 72
+			_take_hit(CAUSES[shot.kind])
 			if shot.kind not in ["crease","chime"]:
 				s.push = -12 if shot.vx <= 0 else 12
-			s.last_hit = CAUSES[shot.kind]
-			_event("hit", s.last_hit)
+
+
+func _rub() -> void:
+	s.rubs += 1
+	if s.rubs==3:
+		s.ink = mini(INK_CAP,s.ink+1)
+		s.rubs = 0
+		_event("refill")
+
+
+func _take_hit(cause:String) -> void:
+	s.hearts -= 1
+	s.invuln = 72
+	s.last_hit = cause
+	_event("hit",cause)
 
 
 func _cleanup(timing: Dictionary) -> void:
@@ -529,10 +593,19 @@ func _cleanup(timing: Dictionary) -> void:
 		return
 	var beat: int = s.t % timing.cycle
 	if beat == 0:
-		s.delayed = s.hp <= (9 if s.boss else 7)
+		s.delayed = s.hp <= int(Tour.HP[s.boss]/2)
+		# Retain partial progress after a miss. A completed opening spends
+		# its seals. A phase change always starts the new pattern afresh.
+		if s.seals==timing.need or s.delayed!=timing.delayed:
+			s.seals = 0
+		s.ink = maxi(s.ink,1)
 	if beat == 0 or (not s.boss and s.delayed and beat == timing.pins[2] - 42):
 		s.target = Vector2(s.x, s.y - 16)
-	if beat == timing.warn:
+	var cue := score()
+	if cue.ready and cue.due-beat==cue.width-1:
+		s.cd[cue.animal] = 0
+		_event("signal",IDS[cue.animal])
+	if s.boss in [0,1,3] and beat == timing.warn:
 		_lock_lanes()
 	elif beat == timing.drop + 1:
 		s.lanes = []

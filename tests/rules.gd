@@ -60,10 +60,10 @@ func first_duel() -> void:
 	game.tick({"use": true})
 	verify(game.s.shield and game.s.blocks == 2 and game.s.ink == 0, "Knell")
 	for i in 433:
-		game.tick()
+		game.tick({"right":i==0,"act":true,"jump":i==76})
 	verify(game.s.pinned == 2 and game.s.pin_left == 540, "card pinned")
 	for i in 540:
-		game.tick()
+		game.tick({"prev":i==128,"use":i==162,"jump":i==74,"right":i>=302 and i<327})
 	verify(game.s.pinned == -1, "card returned")
 	for i in 1200:
 		game.tick()
@@ -139,6 +139,7 @@ func boss() -> void:
 			var game := Game.new()
 			game.practice(phase)
 			game.s.t = instant
+			game.s.seals = 1
 			game.s.shots = [{"kind": "mark", "x": 530, "y": 240, "vx": 240, "vy": 0}]
 			game.tick()
 			var exposed: bool = instant in [300, 479]
@@ -159,6 +160,7 @@ func boss() -> void:
 	for reverse in [false, true]:
 		var game = duel()
 		game.s.t = 300
+		game.s.seals = 1
 		game.s.hearts = 1
 		game.s.hp = 1
 		impact(game, "pin")
@@ -169,6 +171,7 @@ func boss() -> void:
 		verify(game.s.phase == "won" and game.s.hearts == 0, "victory wins simultaneous lethal trade")
 	var lane = duel()
 	lane.s.t = 300
+	lane.s.seals = 1
 	lane.s.x = 470
 	lane.s.y = 264
 	for i in 68:
@@ -289,6 +292,7 @@ func responses() -> void:
 	game.tick({"use": true})
 	verify(game.s.hearts == 3 and game.s.shots.is_empty() and game.s.pending.size() == 1, "first catch heals once")
 	game = companion("purl", "explore")
+	game.s.seals = 1
 	game.s.x = 470
 	impact(game, "pin")
 	game.tick({"use": true})
@@ -319,7 +323,8 @@ func borrowing() -> void:
 		game.s.selected = index
 		for t in 480:
 			game.tick({"left": t < 46, "jump": t == 0, "use": t == 41})
-		verify(game.s.ink == 0 and game.s.pinned == index, "pin selected card")
+		verify(game.s.pinned == index, "pin selected card")
+		game.s.ink = 0
 		game.s.x = game.s.print_x + 33
 		verify(not game.can_borrow(), "outside print")
 		game.s.x = game.s.print_x + 32
@@ -328,7 +333,7 @@ func borrowing() -> void:
 		verify(game.s.ink == 0 and game.s.cd[index] == 299 and game.s.borrowed, "borrow overrides selected companion")
 		verify(not game.can_borrow() and game.s.pending.size() == 1, "single-use print and memory")
 		for i in 269:
-			game.tick()
+			game.tick({"left":i<100,"jump":i==22})
 		var resumed := Game.new()
 		resumed.s = bytes_to_var(var_to_bytes(game.s))
 		for i in 270:
