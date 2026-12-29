@@ -1,7 +1,39 @@
+# Godot 4 keeps imported resources and local editor credentials here.
+# Track the source-side .import and .uid files.
 .godot/
+export_credentials.cfg
+
+# Editors, export templates, test output and desktop builds
 .tools/
 .work/
 build/
+captures/
+*.pck
+*.exe
+*.x86_64
+*.zip
+
+# Inspection sheets and score masters are local production files.
+# Keep the .gdignore markers so a fresh clone has the test directories.
+/production/*/*.png
+/production/*/*.json
+/production/score/*.flac
+
+# Private design and handoff notes
 *.md
+.agents/
+.codex/
+.claude/
+
+# Local configuration and caches
+.env
+.env.*
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+*.log
 *.tmp
 __pycache__/
+*.py[cod]
+.venv/
