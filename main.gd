@@ -150,7 +150,7 @@ func rows() -> Array:
 		"new": return ["Fresh journal","No memory challenge","Back"]
 		"confirm": return ["Keep my journey","Replace journal"]
 		"practice":
-			var choices = ["Field lesson","First volley","Delayed pin","Vesper  ·  Quills","Vesper  ·  Storm","Back"]
+			var choices = ["Field lesson"]+Game.Tour.DRILLS+["Back"]
 			if drill and drill.state.phase=="duel":
 				choices.push_front("Resume practice")
 			return choices
@@ -216,6 +216,16 @@ func start_journey(challenge,rehearsal=false):
 
 func choose_menu(task):
 	cue("confirm")
+	if task in Game.Tour.DRILLS or task=="Restart practice":
+		var phase = s.practice if task=="Restart practice" else Game.Tour.DRILLS.find(task)+1
+		game.reset()
+		s.longer = prefs.tells
+		game.practice(phase)
+		book = "game"
+		menu = ""
+		backstack.clear()
+		reset_input()
+		return
 	if menu=="controls" and task in keys.NAMES:
 		mark = task
 		return
@@ -243,16 +253,6 @@ func choose_menu(task):
 			else:
 				start_journey(false,true)
 		"Resume practice": resume(drill)
-		"First volley","Delayed pin","Vesper  ·  Quills","Vesper  ·  Storm","Restart practice":
-			var phase = {"First volley":1,"Delayed pin":2,"Vesper  ·  Quills":3,
-				"Vesper  ·  Storm":4,"Restart practice":s.practice}[task]
-			game.reset()
-			s.longer = prefs.tells
-			game.practice(phase)
-			book = "game"
-			menu = ""
-			backstack.clear()
-			reset_input()
 		"Settings": open_menu("settings")
 		"Controls": open_menu("controls")
 		"Restore defaults":
@@ -468,7 +468,7 @@ func process_keys(edge:Dictionary):
 			control_actor(edge)
 			game.tick(edge)
 			var timing = game.score()
-			if timing.beat==timing.start:
+			if timing.beat==timing.start and timing.open:
 				cue("open")
 			if timing.beat in [0,timing.crouch,timing.warn] or (not s.boss and timing.delayed and timing.beat==timing.pins[2]-42):
 				cue("warn")
@@ -476,7 +476,7 @@ func process_keys(edge:Dictionary):
 			if edge.has("use"):
 				if s.practice:
 					choose_menu("Restart practice")
-				elif s.phase=="won" and not s.boss:
+				elif s.phase=="won" and s.boss<Game.Tour.NAMES.size()-1:
 					game.advance_boss()
 				else:
 					game.retry()
@@ -484,7 +484,7 @@ func process_keys(edge:Dictionary):
 				if s.practice:
 					cover()
 				else:
-					if s.phase=="won": s.boss = 0
+					if s.phase=="won" and s.boss==Game.Tour.NAMES.size()-1: s.boss = 0
 					game.plan()
 	if s.serial!=last_serial and audio:
 		for event in s.events.slice(-5):

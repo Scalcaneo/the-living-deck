@@ -1,5 +1,6 @@
 extends Node2D
 
+const Tour = preload("res://rules/gauntlet.gd")
 const DUSK = preload("res://assets/marsh/dusk.webp")
 const ARENA = preload("res://assets/marsh/arena.webp")
 const ROOKERY = preload("res://assets/marsh/rookery.webp")

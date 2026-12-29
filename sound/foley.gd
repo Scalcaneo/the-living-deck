@@ -2,6 +2,7 @@ extends Node
 ## All effects use pre-rendered local PCM. The simulation never waits for a sound.
 
 const ALIASES := {
+	"volley":"pin", "signal":"warn", "counter":"open", "refill":"water", "rescue":"unpin",
 	"quill": "pin", "feather": "delayed", "drop": "pin", "chime": "crease",
 	"forage": "water", "guard": "block", "camp": "page", "memory": "water",
 	"heal": "water", "return": "catch"

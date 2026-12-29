@@ -47,7 +47,12 @@ func menu_page():
 		"pause":"Your place is held."
 	}
 	var step = 33 if h.menu in ["settings","controls"] else 47
-	var height = 210+rows.size()*step if h.menu!="guide" else 590
+	var first = 0
+	if h.menu=="practice":
+		step = 41
+		first = clampi(h.cursor-5,0,rows.size()-11)
+		extra.practice = "Choose a phase    ·    %d / %d    ·    Your journal stays safe."%[h.cursor+1,rows.size()]
+	var height = 210+(11 if h.menu=="practice" else rows.size())*step if h.menu!="guide" else 590
 	var top = 360-height*.5
 	pane(Rect2(302,top,676,height))
 	center(640,top+62,tops[h.menu],48,IVORY,serif,586)
@@ -55,20 +60,24 @@ func menu_page():
 	if h.menu=="guide":
 		var entries = [
 			["Plan","Move cards with "+key("left")+" / "+key("right")+". Guard two or more pins."],
-			["Guard","Pin stops protect the nest. Drops buy calls in battle."],
+			["Armor","Break every seal with the animal on the gold cue."],
 			["Move","%s / %s    ·    %s jump    ·    %s dash" % [key("left"),key("right"),key("jump"),key("dash")]],
-			["Charcoal","%s fires forward. Hit the open plate three times for ink." % key("act")],
+			["Charcoal","%s fires forward. Every three contacts earn ink." % key("act")],
 			["Companions","%s / %s select. %s spends one ink." % [key("prev"),key("next"),key("use")]],
-			["Explore","Call a friend on a glowing track to earn a mark."],
+			["Counter","Gold means call now. Clear bullets and regain ink."],
 			["Borrow","Stand on the escaped print. %s calls it for free."%key("use")],
-			["Learn","Two marks unlock a response. Choose one at camp."],
-			["Pins","Leave the red target. Stand between falling lanes."],
-			["Waves","Jump or stay on a ledge. Fire at green targets."]]
+			["Pinned","Off the print, rescue the pinned card for two ink."],
+			["Powers","Leap over tides, net swarms and shield the crush."],
+			["Attack","Dodge red shots. Fire when the core turns green."]]
 		for i in entries.size():
 			txt(345,top+118+i*39,entries[i][0],20,GOLD,BOLD,113)
 			txt(476,top+118+i*39,entries[i][1],19,CHALK,SANS,457)
-	for i in rows.size():
-		var y = top+139+i*step if h.menu!="guide" else top+525
+	if h.menu=="practice":
+		line(951,top+123,951,top+566,Color("426071"),3)
+		var y0 = top+123+443.0*first/rows.size()
+		line(951,y0,951,y0+443.0*11/rows.size(),GOLD,4)
+	for i in range(first,mini(rows.size(),first+11) if h.menu=="practice" else rows.size()):
+		var y = top+139+(i-first)*step if h.menu!="guide" else top+525
 		var rect = Rect2(344,y-step/2+1,592,step-2)
 		var selected = i==h.cursor
 		var fg = NIGHT if selected else CHALK
@@ -108,7 +117,7 @@ func fan():
 		var x = 640+108*(i-1)
 		var y = get_parent().cards[i].position.y
 		hit(Rect2(x-46,y-61,92,122),"select"+str(i))
-		if s.pinned==i:
+		if s.pinned==i and not s.borrowed:
 			draw_line(Vector2(x-14,y-2),Vector2(x+18,y-48),NIGHT,9,true)
 			line(x-14,y-2,x+18,y-48,IVORY,4)
 			draw_circle(Vector2(x+18,y-48),19,NIGHT,true,-1,true)

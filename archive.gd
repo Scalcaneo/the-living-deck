@@ -26,7 +26,11 @@ func valid(name:String, value:Dictionary) -> bool:
 	var state = value.get("state")
 	if not state is Dictionary or not state.has_all(template.keys()) or state.version!=GAME.VERSION:
 		return false
-	if state.boss not in [0,1] or not state.lanes is Array or state.practice not in [0,1,2,3,4]:
+	if not state.boss is int or state.boss<0 or state.boss>=GAME.Tour.NAMES.size():
+		return false
+	if not state.lanes is Array or not state.practice is int or state.practice<0 or state.practice>GAME.Tour.DRILLS.size():
+		return false
+	if not state.seals is int or state.seals<0 or state.seals>15 or state.rubs not in [0,1,2]:
 		return false
 	if value.has("lesson"):
 		var lesson = value.lesson
@@ -59,7 +63,9 @@ func read_slot(name:String) -> Dictionary:
 		# The first release predated the rookery and locked lane attacks.
 		# Retain its exact clock and omit a strike whose warning never appeared.
 		if name!="options" and value.get("state") is Dictionary:
-			value.state.merge({"boss":0,"lanes":[]})
+			value.state.merge({"boss":0,"lanes":[],"seals":0,"rubs":0})
+			if value.get("lesson") is Dictionary:
+				value.lesson.merge({"seals":0,"rubs":0})
 		if valid(name,value):
 			return value
 	return {}
