@@ -14,22 +14,29 @@ WORK = ROOT / ".work/windows"
 GAME = "The Living Deck"
 BUNDLE = BUILD / "the-living-deck-windows-x86_64.zip"
 
-INSTRUCTIONS = """THE LIVING DECK    /    The Folding Marsh
+INSTRUCTIONS = """THE LIVING DECK    /    The Folding Marsh and the Rookery
 Offline prototype for Windows x64
 
 Use Extract All, then open The Living Deck.exe.
 Keep The Living Deck.pck beside the EXE. No installer is needed.
 
-E or Enter selects. Press E on the wet print to borrow Sedge's leap.
-Q/R choose a card. A/D move it to a stop. Odd stops block pins and
-even stops gather ink. Press E to travel, Space to step or J to resolve.
-At camp, A/D preview responses. Two marks unlock a response.
-Press E to face Director Orra.
+Begin journey to learn by playing. Already have a journal? Select
+Practice, then Field lesson. It has its own save. Shift skips the lesson.
 
-Move with A/D, jump with Space, dash with Shift and hold J to throw
-charcoal at the open plate. Q/R select a companion, E calls for one ink.
-If a card gets pinned, stand on its print and press E for a free call.
-Esc opens the field guide, controls, settings and save options.
+Move with A/D. Stand on the gold print and press E for a free leap.
+Hold J to break the seal. R selects Purl. E calls her to catch the pin.
+Jump with Space as the fold approaches. Missed jumps cost nothing.
+
+Guard at least two red pins on the map. Move one companion to an ink
+drop for extra calls. Q/R selects a card and A/D changes its position.
+E sets out, Space advances one stop and J skips travel.
+At camp use A/D to choose a gift. E starts the duel.
+
+Dash with Shift. Fire toward the glowing plate or bell with J.
+Step outside the striped lanes. Jump the wave or land on a ledge.
+E calls a friend for one ink. On a gold print E borrows for free.
+After Orra, E takes you to the Rookery camp. The two phases of both
+bosses are available in Practice. Esc opens the guide and save options.
 
 Controller defaults
 Left stick moves. D-pad navigates. LB/RB cycle cards.
