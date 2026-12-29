@@ -70,6 +70,9 @@ func lozenge(x,y,w,l,col=GOLD):
 	cut([Vector2(x-w,y),Vector2(x,y-l),Vector2(x+w,y),Vector2(x,y+l)],col)
 
 func glint(x,y,sz,col=GOLD):
+	# Fading card glints lose their polygon area at subpixel sizes.
+	if sz < .1:
+		return
 	for i in 2:
 		lozenge(x,y,sz*.26 if i else sz,sz*1.31 if i else sz*.22,col)
 
