@@ -7,6 +7,9 @@ const LIGHT := Color("fff7bd")
 const LEAF := Color("276f6b")
 const NIGHT := Color("13364b")
 const RED := Color("ba4937")
+const SCALES := preload("res://assets/portraits/tempest.webp")
+const CELL := 176.0
+const PLATE := Rect2(-22,-22,44,44)
 
 
 func paint() -> void:
@@ -44,31 +47,35 @@ func _curve(accum:Array,a:Vector2,b:Vector2,c:Vector2,d:Vector2,n:int) -> void:
 
 func _coils(chain:Array) -> void:
 	at()
+	# Draw the continuous underbelly once. The last fifteen vertebrae
+	# share the same diameter and can use a single pair of strokes.
+	for i in range(1,12):
+		band(chain[i-1],chain[i],(6.5+i*.87)*1.9,NIGHT,2.2)
+	var spine := root * PackedVector2Array(chain.slice(11))
+	canvas.draw_polyline(spine,NAVY,35.75*zoom,true)
+	canvas.draw_polyline(spine,NIGHT,31.35*zoom,true)
 	for i in range(1,chain.size()):
-		var a:Vector2 = chain[i-1]
-		var b:Vector2 = chain[i]
-		var r := 6.5+minf(i*.87,10)
-		# Continuous body underneath the overlapping scales.
-		band(a,b,r*1.9,NIGHT,2.2)
-		dot(b.x,b.y,r,NIGHT,2)
+		_scale_plate(i,chain[i],0.0,0)
+	canvas.draw_set_transform_matrix(Transform2D.IDENTITY)
 	for i in range(1,chain.size()):
 		var center:Vector2 = chain[i]
 		var angle:float = (chain[mini(i+1,chain.size()-1)]-chain[i-1]).angle()
-		var radius := 6.5+minf(i*.87,10)
-		at(center,rad_to_deg(angle),1,radius/16.5)
 		if i>11:
+			at(center,rad_to_deg(angle))
 			var height := 20+sin(i*1.44-seconds*3)*2.3+draw_back*3-strike*3
 			cut([-6,8,-16,height,-5,height-5,-4,height+5,7,10],RED,1.3)
 			ink([-4,12,-10,height-4,-4,height-9],ORANGE,1.9)
-		cut([-8,-9,-1,-16,8,-13,12,-5,6,0,11,7,7,15,-1,16,-10,6,-6,0],
-			ORANGE if i%3 else LEAF,1.4)
-		cut([-6,-7,-1,-15,8,-12,8,-7,0,-3],SUN)
-		cut([-6,7,-3,0,6,-3,3,3,8,8,-1,12],GOLD if i%3 else CYAN)
-		if i%3==0:
-			dot(0,5,2,NAVY)
-			dot(-1,4,1.2,LIGHT)
-		else:
-			ink([-4,5,1,1,5,1],SNOW,1.2)
+		_scale_plate(i,center,angle,1)
+		canvas.draw_set_transform_matrix(Transform2D.IDENTITY)
+
+
+func _scale_plate(i:int,center:Vector2,angle:float,layer:int) -> void:
+	# production/tempest.py bakes eleven tapered scales and two full-width
+	# plates. Each pivot still follows the instantaneous curve tangent.
+	var n := i-1 if i<12 else (11 if i%3==0 else 12)
+	var uv := Vector2(n%7,2*int(n>=7)+layer)*CELL
+	canvas.draw_set_transform_matrix(root*Transform2D(angle,center))
+	canvas.draw_texture_rect_region(SCALES,PLATE,Rect2(uv,Vector2.ONE*CELL))
 
 
 func _claw(shoulder:Vector2,side:int,roll:float) -> void:
