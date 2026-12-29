@@ -43,13 +43,14 @@ static func read(s:Dictionary, timing:Dictionary) -> Dictionary:
 	var current := -1
 	var due := -1
 	for i in chain.size():
-		var animal:int = chain[(i+origin)%chain.size()]
+		var slot := (i+origin)%chain.size()
+		var animal:int = chain[slot]
 		need |= 1<<i
 		var stamp:int = BEATS[boss][i]+extra*(1+i)
-		if due<0 and timing.beat<=stamp and not (s.seals & (1<<i)):
+		if due<0 and timing.beat<=stamp and not (s.seals & (1<<slot)):
 			current = animal
 			due = stamp
-			timing.slot = i
+			timing.slot = slot
 	timing.need = need
 	timing.animal = current
 	timing.due = due
@@ -89,13 +90,27 @@ static func volley(s:Dictionary, timing:Dictionary) -> void:
 	var extra := 30 if s.longer else 0
 	var b:int = timing.beat
 	var late:int = int(s.delayed)
-	var t:int = b-extra
+	var t:int = b
 	var n:int = s.t/timing.cycle
 	var origin := Vector2(515,224)
 	var eye := Vector2(s.x,s.y-16)
 	# Keep the final recovery clear. Existing projectiles continue to travel.
-	if t<0 or b>=timing.end-16:
+	if b>=timing.end-16:
 		return
+	if s.boss==3 and b==timing.drop:
+		for x in s.lanes:
+			for i in 4:
+				bullet(s,"magma",x,308,0,-248-69*i)
+	# Extra anticipation buys time for the next call. Projectiles in flight
+	# continue moving, but the enemies cannot fire extra volleys in that time.
+	if extra:
+		for i in BEATS[s.boss].size():
+			var rest:int = 0 if i==0 else BEATS[s.boss][i-1]+1
+			if t<rest:
+				break
+			if t<rest+extra:
+				return
+			t-=extra
 	match s.boss:
 		2:
 			# Rows of buoyant pearls fall back under gravity and skip along the reef.
@@ -106,10 +121,6 @@ static func volley(s:Dictionary, timing:Dictionary) -> void:
 				fan(s,"bubble",origin,eye,5+late*2,.21,242+late*35)
 		3:
 			# Faults fire from below, while a low train rolls through the landing.
-			if b==timing.drop:
-				for x in s.lanes:
-					for i in 4:
-						bullet(s,"magma",x,308,0,-248-69*i)
 			if t%80==32:
 				for i in 4+late*2:
 					bullet(s,"cinder",533+i*15,301-i*6,-329-i*12,0)

@@ -225,8 +225,8 @@ func tick(input := {}) -> void:
 	elif s.phase == "duel":
 		var timing := score()
 		_controls(input)
-		_counter(timing)
 		_attack(timing)
+		_counter(timing)
 		_motion()
 		_damage(_contacts(), timing.open)
 		if s.hp <= 0 or s.hearts <= 0:

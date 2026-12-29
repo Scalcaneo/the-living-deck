@@ -170,10 +170,11 @@ func deck_cue():
 	slab(Rect2(x0,184,438+span,49),fill,GOLD if timing.ready else col)
 	for i in chain.size():
 		var spot = Vector2(x0+30+i*37,208)
-		var done = s.seals&(1<<i)
-		var id = chain[(i+(int(s.t/timing.cycle) if s.boss>=5 else 0))%chain.size()]
+		var slot = (i+(int(s.t/timing.cycle) if s.boss>=5 else 0))%chain.size()
+		var done = s.seals&(1<<slot)
+		var id = chain[slot]
 		draw_circle(spot,16,MINT if done else INK,true,-1,true)
-		ring(spot.x,spot.y,16,IVORY if timing.get("slot",-1)==i else PALE,1.5)
+		ring(spot.x,spot.y,16,IVORY if timing.get("slot",-1)==slot else PALE,1.5)
 		if done:
 			path([spot+Vector2(-8,0),spot+Vector2(-2,6),spot+Vector2(9,-6)],INK,3.5)
 		else:
