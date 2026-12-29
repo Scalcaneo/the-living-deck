@@ -1,10 +1,40 @@
 The Living Deck
 ===============
 
+.. image:: docs/preview/cover.webp
+   :alt: The Living Deck title screen with Purl, Sedge and Knell on three illustrated cards over a moonlit marsh.
+   :target: docs/preview/cover.webp
+
 An offline, single-player deck and bullet-hell game built with Godot 4.5.1.
 Guide Lio and three animal companions through a six-stop migration and seven
 boss encounters. Place the cards to protect the route, then call on the same
 companions to break each guardian's seals.
+
+.. list-table::
+
+   * - .. image:: docs/preview/field-journal.webp
+          :alt: Lio leaps across a page of the field journal as Sedge lifts the corner and Purl flies out.
+          :target: docs/preview/field-journal.webp
+
+       **Field journal**
+
+     - .. image:: docs/preview/rookery.webp
+          :alt: Vesper aims a fan of quills at Lio at sunrise over the Rookery.
+          :target: docs/preview/rookery.webp
+
+       **The Rookery**
+
+   * - .. image:: docs/preview/pearl-reef.webp
+          :alt: Lio jumps between bouncing pearls from the spiral-shelled Brine in the submerged ruins.
+          :target: docs/preview/pearl-reef.webp
+
+       **Pearl Reef**
+
+     - .. image:: docs/preview/storm-spire.webp
+          :alt: Tempest sends lightning across the hanging bridges as Lio breaks the final seal.
+          :target: docs/preview/storm-spire.webp
+
+       **Storm Spire**
 
 **This repository contains the source code.** You can run the combat simulation
 and replay tests from a fresh clone. Playing the illustrated game requires the
